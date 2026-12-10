@@ -5,10 +5,16 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 
 from .const import COORDINATOR, DOMAIN, SENSOR_DEVICE_CLASSES
-from .entity import EedomusEntity, map_device_to_ha_entity
+from .entity import (
+    EedomusEntity,
+    device_periph_id,
+    map_device_to_ha_entity,
+    periph_id_sort_key,
+)
 from .log import get_logger
 from .text_sensor import EedomusTextSensor
 from .units import sensor_class_and_unit
@@ -124,44 +130,10 @@ async def async_setup_entry(
             # Create regular sensor entity
             entities.append(EedomusSensor(coordinator, periph_id))
 
-    # Create battery sensor entities for devices with battery information
-    # EXCEPT for children that should be mapped as other sensor types
-    for periph_id, periph in all_peripherals.items():
-        battery_level = periph.get("battery")
-
-        # Debug: Log all devices with battery info
-        if battery_level:
-            _LOGGER.debug(
-                "🔋 Battery info found for %s (%s): %s",
-                periph.get("name", "unknown"),
-                periph_id,
-                battery_level,
-            )
-
-        # Check if device has valid battery information
-        if battery_level and str(battery_level).strip():
-            try:
-                battery_value = int(battery_level)
-                if 0 <= battery_value <= 100:
-                    # Skip if this device should be mapped as a different sensor type
-                    # based on usage_id (children of motion sensors, etc.)
-                    ha_entity = coordinator.data[periph_id].get("ha_entity")
-                    usage_id = periph.get("usage_id")
-
-                    # Create battery sensor entity
-                    battery_entity = EedomusBatterySensor(coordinator, periph_id)
-                    entities.append(battery_entity)
-                    _LOGGER.debug(
-                        "Created battery sensor for %s (%s%%)",
-                        periph.get("name", "unknown"),
-                        battery_value,
-                    )
-            except ValueError:
-                _LOGGER.warning(
-                    "Invalid battery level for %s: %s",
-                    periph.get("name", "unknown"),
-                    battery_level,
-                )
+    # Create one battery sensor per device
+    for periph_id, redundant_ids in _battery_peripherals(all_peripherals).items():
+        entities.append(EedomusBatterySensor(coordinator, periph_id))
+        _remove_battery_sensors(hass, entry, redundant_ids)
 
     # Add timing sensors if they exist in the coordinator
     if hasattr(coordinator, "_timing_sensors") and coordinator._timing_sensors:
@@ -193,6 +165,56 @@ async def async_setup_entry(
         )
 
     async_add_entities(entities)
+
+
+def _battery_level(periph) -> int | None:
+    """Return the battery level of a peripheral, None if it has no valid one."""
+    battery = str((periph or {}).get("battery") or "").strip()
+    if not battery:
+        return None
+    try:
+        level = int(battery)
+    except ValueError:
+        _LOGGER.warning(
+            "Invalid battery level for %s: %s", periph.get("name", "unknown"), battery
+        )
+        return None
+    return level if 0 <= level <= 100 else None
+
+
+def _battery_peripherals(peripherals: dict) -> dict[str, list[str]]:
+    """Choose the peripheral giving the battery level of each device.
+
+    The channels of a battery-powered module all report the same battery: the
+    level of the parent is used, or else the one of the first child that has
+    one. Returns, for each chosen peripheral, the others of its device.
+    """
+    devices = {}
+    for periph_id in sorted(peripherals, key=periph_id_sort_key):
+        device_id = device_periph_id(peripherals, periph_id)
+        devices.setdefault(device_id, []).append(periph_id)
+    chosen = {}
+    for device_id, periph_ids in devices.items():
+        periph_ids.sort(key=lambda periph_id: periph_id != device_id)
+        for periph_id in periph_ids:
+            if _battery_level(peripherals[periph_id]) is not None:
+                chosen[periph_id] = [
+                    other for other in periph_ids if other != periph_id
+                ]
+                break
+    return chosen
+
+
+def _remove_battery_sensors(hass, entry, periph_ids: list[str]) -> None:
+    """Remove the battery sensors former releases created for peripherals."""
+    registry = er.async_get(hass)
+    for periph_id in periph_ids:
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_{periph_id}_battery"
+        )
+        if entity_id:
+            _LOGGER.info("Removing redundant battery sensor %s", entity_id)
+            registry.async_remove(entity_id)
 
 
 def is_system_sensor(periph, mapping=None):
@@ -525,7 +547,8 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
         super().__init__(coordinator, periph_id)
 
         # Configure battery sensor attributes
-        device_name = self.coordinator.data[periph_id].get("name", "Unknown Device")
+        periph_data = self._get_periph_data() or {}
+        device_name = periph_data.get("name", "Unknown Device")
         self._attr_name = f"{device_name} Battery"
         # A derived real name replaces the base translated fallback
         self._adopt_derived_name()
@@ -545,36 +568,17 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         """Return the battery level."""
-        battery_level = self.coordinator.data[self._periph_id].get("battery", "")
-
-        if battery_level and str(battery_level).strip():
-            try:
-                return int(battery_level)
-            except ValueError:
-                _LOGGER.warning(
-                    "Invalid battery level for %s: %s", self._attr_name, battery_level
-                )
-
-        return None
+        return _battery_level(self._get_periph_data())
 
     @property
     def available(self) -> bool:
         """Return True if battery data is available."""
-        periph_data = self._get_periph_data()
-        if periph_data is None:
-            return False
-
-        battery_level = periph_data.get("battery", "")
-        return (
-            battery_level
-            and str(battery_level).strip()
-            and str(battery_level).isdigit()
-        )
+        return self.native_value is not None
 
     @property
     def extra_state_attributes(self) -> dict:
         """Return additional state attributes."""
-        periph_data = self.coordinator.data[self._periph_id]
+        periph_data = self._get_periph_data() or {}
         battery_level = self.native_value
 
         # Determine battery status
@@ -600,7 +604,6 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
     async def async_update(self) -> None:
         """Update the battery sensor."""
         await super().async_update()
-        battery_level = self.coordinator.data[self._periph_id].get("battery", "")
         _LOGGER.debug(
-            "🔋 Updated battery sensor %s: %s%%", self._attr_name, battery_level
+            "🔋 Updated battery sensor %s: %s%%", self._attr_name, self.native_value
         )
