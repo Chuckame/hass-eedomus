@@ -8,6 +8,7 @@ import os
 from datetime import timedelta
 
 import aiohttp
+from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import aiohttp_client
@@ -162,6 +163,18 @@ async def _async_setup_domain_services(hass: HomeAssistant) -> None:
 
 
 # ---------------------------------------------------
+
+
+def _register_view_once(hass: HomeAssistant, view: HomeAssistantView) -> None:
+    """Register an HTTP view, once per Home Assistant run.
+
+    A registered view can neither be replaced nor removed: the first one
+    serves every config entry until Home Assistant restarts.
+    """
+    registered = hass.data.setdefault(f"{DOMAIN}_views", set())
+    if view.name not in registered:
+        hass.http.register_view(view)
+        registered.add(view.name)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -584,32 +597,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         CONF_ENABLE_WEBHOOK, entry.data.get(CONF_ENABLE_WEBHOOK, DEFAULT_ENABLE_WEBHOOK)
     )
 
-    # Define allowed_ips for webhook
-    allowed_ips = [entry.data.get(CONF_API_HOST)]
-
     # Setup webhook if enabled
     if webhook_enabled:
         _LOGGER.info("Webhook mode enabled - setting up webhook endpoints")
-        # Register webhook handler
-        hass.http.register_view(
-            EedomusWebhookView(
-                entry.entry_id,
-                allowed_ips=[entry.data.get(CONF_API_HOST)],
-                disable_security=disable_security,
-            )
-        )
+        _register_view_once(hass, EedomusWebhookView())
     else:
         _LOGGER.info("Webhook mode disabled")
 
     if api_proxy_enabled:
         _LOGGER.info("API Proxy mode enabled - setting up webhook endpoints")
-        hass.http.register_view(
-            EedomusApiProxyView(
-                entry.entry_id,
-                allowed_ips=[entry.data.get(CONF_API_HOST)],
-                disable_security=disable_security,
-            )
-        )
+        _register_view_once(hass, EedomusApiProxyView())
     else:
         _LOGGER.info("Api Proxy mode disabled")
 

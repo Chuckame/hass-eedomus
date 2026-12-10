@@ -130,6 +130,9 @@ def _install_homeassistant_stubs():
     ha_exc.ConfigEntryNotReady = type("ConfigEntryNotReady", (Exception,), {})
 
     # HomeAssistantError subclasses used by services.py: the real classes
+    ha_ce.ConfigEntryState = types.SimpleNamespace(
+        LOADED="loaded", NOT_LOADED="not_loaded"
+    )
     # carry translation_domain/translation_key/translation_placeholders for
     # HA-native error localization (verified against HA 2026.9); the stubs
     # accept and drop the same kwargs so the raises stay testable.
