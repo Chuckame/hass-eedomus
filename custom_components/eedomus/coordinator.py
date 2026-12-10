@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -28,6 +28,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
+from .eedomus_client import is_auth_error
 from .entity import _get_config_value, get_entry_prefix, map_device_to_ha_entity
 from .log import box_log_context, get_logger, resolve_box_tag
 
@@ -203,10 +204,6 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # paused / global pause) before any drain can run.
         await self._load_backfill_persistence()
 
-        # AD-2: the background drain worker starts with the coordinator -
-        # the refresh cycles never host the history segment again.
-        self._ensure_backfill_worker()
-
         # Perform initial full data retrieval including peripherals list and value list
         try:
             (
@@ -214,6 +211,9 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 peripherals_value_list,
                 peripherals_caract,
             ) = await self._async_full_data_retreive()
+        except ConfigEntryAuthFailed:
+            # Retrying is useless: Home Assistant asks for new credentials
+            raise
         except Exception as err:
             _LOGGER.warning(
                 "⚠️ Cannot reach the eedomus box during initialization "
@@ -462,6 +462,12 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # Set the data for the coordinator
         self.data = aggregated_data
 
+        # AD-2: the background drain worker starts with the coordinator -
+        # the refresh cycles never host the history segment again. Only once
+        # the first refresh has succeeded: a failed setup is never unloaded,
+        # so nothing would stop the worker.
+        self._ensure_backfill_worker()
+
         # No need to call super().async_config_entry_first_refresh() as we've already loaded the data
 
     async def _async_update_data(self):
@@ -698,6 +704,9 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 self._capture_cycle_metrics(total_time, actual_api_time)
                 return ret
 
+        except ConfigEntryAuthFailed:
+            # Let Home Assistant start the re-authentication
+            raise
         except Exception as err:
             # 🚨 CHANGE: use monotonic() for the exact time elapsed before the error
             elapsed = time.monotonic() - start_monotonic
@@ -767,6 +776,18 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             "YAML configuration not loaded - this is a bug in the initialization sequence"
         )
 
+    @staticmethod
+    def _raise_if_auth_failed(*responses):
+        """Raise ConfigEntryAuthFailed when the box rejects the credentials.
+
+        A box that answers one of the calls accepts the credentials, so a
+        rejection of another call in the same batch is not about them.
+        """
+        if any(response.get("success") == 1 for response in responses):
+            return
+        if any(is_auth_error(response) for response in responses):
+            raise ConfigEntryAuthFailed("The eedomus box rejected the API credentials")
+
     async def _async_full_data_retreive(self):
         """Retrieve full data including peripherals list, value list, and characteristics."""
         from datetime import datetime
@@ -824,6 +845,11 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         ):
             _LOGGER.error("Invalid API response format: %s", peripherals_response)
             raise UpdateFailed("Invalid API response format")
+        self._raise_if_auth_failed(
+            peripherals_response,
+            peripherals_value_list_response,
+            peripherals_caract_response,
+        )
         if (
             peripherals_response.get("success", 0) != 1
             and peripherals_value_list_response.get("success", 0) != 1
@@ -1063,6 +1089,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         if not isinstance(peripherals_caract, dict):
             _LOGGER.warning("Failed to partial refresh %s", concat_text_periph_id)
             raise
+
+        self._raise_if_auth_failed(peripherals_caract)
 
         # Ensure peripherals_caract.get("body") is a list before iterating
         peripherals_body = peripherals_caract.get("body")
