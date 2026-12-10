@@ -969,7 +969,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         for periph_id in all_periph_ids:
             if periph_id not in aggregated_data:
                 _LOGGER.warning(
-                    "This periph_id is unknown %d, please do a reload", periph_id
+                    "This periph_id is unknown %s, please do a reload", periph_id
                 )
                 aggregated_data[periph_id] = {}
 
