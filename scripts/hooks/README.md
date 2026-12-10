@@ -9,7 +9,7 @@ once.
 Refuses **any push** — any remote, any branch — when the repository's
 **tracked** Python files fail the format checks:
 
-- `black --check` (pinned `black==26.10.1`)
+- `black --check` (pinned `black==26.12.0`)
 - `isort --check-only` (pinned `isort==9.0.2`)
 
 Both versions are pinned to the ones that formatted the tree, so an

@@ -23,7 +23,7 @@ Home Assistant custom integration for the Eedomus box (Python 3.9+, vanilla JS p
 - E2E (`tests/e2e/`) needs `.env` with `HA_TOKEN` and the live Pi — never mock it. Two strates (AD-16): live-Pi (`pytest tests/e2e/ -m "e2e and not e2e_sim"`) is the regression truth, never mocked; the simulator (`-m e2e_sim`) covers multi-box and destructive — it completes the live strate, never replaces it; Flask stays test-only (`requirements-test.txt`).
 - 2 live-Pi E2E tests are state-dependent: they require a non-empty backfill queue; on an up-to-date (drained) box they fail — expected, not regressions.
 - `ha core logs` over plain SSH returns unauthorized — use `sudo -i ha core logs` or the log-bridge scripts (`get_rasp_logs.sh`, `watch_logs.sh`).
-- Formatting is enforced locally by the pinned pre-push hook and the deploy-script gate (`scripts/hooks/`, ticket 115): `uv run --no-project --with black==26.10.1 -- python -m black ...` and `isort==9.0.2` run in ephemeral uv environments. Run them over tracked Python files before committing; do not claim formatting was run unless it was.
+- Formatting is enforced locally by the pinned pre-push hook and the deploy-script gate (`scripts/hooks/`, ticket 115): `uv run --no-project --with black==26.12.0 -- python -m black ...` and `isort==9.0.2` run in ephemeral uv environments. Run them over tracked Python files before committing; do not claim formatting was run unless it was.
 - Release: pushing a `v*` tag triggers the HACS release build (`release.yml`); the GitHub release is born with an empty body — patch it with `docs/release_notes_vX.md` after the build.
 
 ## Conventions that differ from defaults
