@@ -14,6 +14,19 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
   dashboards are not rewritten. An entity is skipped, with a warning in
   the log, when its new ID is taken or already has statistics (old
   releases imported the history to a fictitious `sensor.eedomus_<API code>`)
+- Reconfigure: the address of the box, the API credentials and the
+  connection modes can be changed from the menu of the integration, without
+  removing it. Entities, their IDs and their history are kept; the new
+  settings are tested first, and those of another box are refused
+- Re-authentication: when the box rejects the API credentials, Home
+  Assistant asks for new ones instead of retrying forever. Timeouts and
+  connection errors are still retried
+- The webhook and the API proxy follow a change of address of the box and
+  of their options without restarting Home Assistant, and accept every
+  configured box (only the first one was)
+- Push-only mode (API Eedomus disabled) no longer fails to set the
+  platforms up; enabling the API again brings the same entities back
+- A failed first refresh no longer leaves a history import worker running
 - No runtime requirement of our own any more: `aiohttp`, `requests` and
   `yarl` are gone from the manifest (Home Assistant supplies `aiohttp`,
   the other two are not imported by the integration), and the undeclared

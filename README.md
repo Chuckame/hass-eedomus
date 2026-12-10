@@ -229,6 +229,12 @@ flowchart LR
 Both modes together: periodic polling for completeness, webhooks for
 responsiveness, and redundancy if one path fails.
 
+### Reconfigure / re-authenticate
+
+To change the address of the box, the API credentials or the connection modes, **do not remove the integration**: **Settings** > **Devices & Services** > Eedomus > three-dot menu > **Reconfigure**. Leave the secret empty to keep the current one. The new settings are tested before being saved; entities, their IDs and their history are kept. A box that has none of the known peripherals is refused: add it as another instance (see [Multi-box](#multi-box)).
+
+When the box rejects the credentials, Home Assistant asks for new ones: follow the notification in **Settings**.
+
 ## Options
 
 **Settings** > **Devices & Services** > Eedomus > **Configure**:
