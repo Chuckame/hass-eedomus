@@ -247,8 +247,22 @@ responsiveness, and redundancy if one path fails.
 | `php_fallback_script_name` | string | `fallback.php` | Fallback script name on the box |
 | `php_fallback_timeout` | integer | `5` | Fallback request timeout (seconds) |
 | `http_request_timeout` | integer | `10` | Timeout for eedomus API requests (seconds) |
+| `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
 
 Recommended `scan_interval`: 30-60s for testing, 300s (default) for production, 600-900s for large installations.
+
+### Entity IDs
+
+New entities get an ID based on the eedomus API code of the peripheral, which survives a rename on the box:
+
+| Entity | ID |
+|--------|----|
+| Main entity | `<domain>.eedomus_<API code>` |
+| Battery level | `sensor.eedomus_<API code>_battery` |
+| History | `sensor.eedomus_<API code>_history` |
+| History import progress | `sensor.eedomus_<API code>_history_progress` |
+
+The displayed name is still the eedomus one. Entities that already exist keep their ID. To rename them, tick **Rename existing entity IDs** in the options: their history and statistics follow, but **automations, scripts and dashboards that use the old IDs are not rewritten**. The log lists every rename (`custom_components.eedomus.entity_ids`, level `info`), and every entity that could not be renamed because its new ID is already taken.
 
 ## Multi-box
 
