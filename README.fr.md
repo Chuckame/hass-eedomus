@@ -112,6 +112,17 @@ Les nouvelles entités reçoivent un identifiant basé sur le code API eedomus d
 
 Le nom affiché reste celui d'eedomus. Les entités déjà existantes gardent leur identifiant. Pour les renommer, cochez **Renommer les identifiants d'entité existants** dans les options : leur historique et leurs statistiques suivent, mais **les automatisations, scripts et tableaux de bord qui utilisent les anciens identifiants ne sont pas réécrits**. Le journal liste chaque renommage (`custom_components.eedomus.entity_ids`, niveau `info`) et chaque entité non renommée parce que son nouvel identifiant est déjà pris.
 
+### Appareils, unités et batteries
+
+L'intégration exploite les métadonnées renvoyées par la box :
+
+- **Pièce** : un nouvel appareil est placé dans la pièce du même nom que sur eedomus. Les appareils déjà existants ne sont pas déplacés.
+- **Fabricant et modèle** : ceux du module Z-Wave ou Zigbee ; laissés vides pour un module inconnu ou un périphérique virtuel.
+- **Unité** : celle définie sur la box (ex. `W` ou `kWh` pour un compteur de consommation) ; à défaut, celle du mapping.
+- **Batterie** : un seul capteur par appareil, même si le module a plusieurs canaux.
+
+Les modules Z-Wave sont nommés grâce à une table dérivée de la base d'appareils de [Z-Wave JS](https://github.com/zwave-js/zwave-js), Copyright (c) 2018-2024 AlCalzone, [licence MIT](custom_components/eedomus/zwave_models.LICENSE). `scripts/zwave/generate_zwave_models.py` la met à jour.
+
 ## Multi-box
 
 Vous pouvez installer plusieurs instances de l'intégration, une par box eedomus (ex. résidence principale et secondaire). Chaque instance :

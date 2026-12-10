@@ -43,6 +43,7 @@ from .eedomus_client import EedomusClient
 from .entity import _get_config_value
 from .light_or_switch import async_move_entities
 from .log import get_logger
+from .module_models import async_load_zwave_models
 
 # Import service setup
 from .panel import async_setup_panel, async_unload_panel
@@ -616,6 +617,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if coordinator:
         # Follow the peripherals that went from light to switch, or back
         async_move_entities(hass, entry, coordinator.data)
+        await async_load_zwave_models(hass)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Note: Configuration manager has been removed - using YAML-based configuration only

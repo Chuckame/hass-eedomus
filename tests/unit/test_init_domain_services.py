@@ -266,6 +266,7 @@ class TestAsyncSetupEntryWiring:
             mapping_registry_module, "prune_mapping_registry_objects", retire
         )
         monkeypatch.setattr(mapping_registry_module, "print_mapping_table", MagicMock())
+        monkeypatch.setattr(eedomus_init, "async_load_zwave_models", AsyncMock())
         return wave, retire
 
     @pytest.mark.asyncio

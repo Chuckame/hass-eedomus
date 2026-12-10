@@ -5,25 +5,33 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 
 from .const import COORDINATOR, DOMAIN, SENSOR_DEVICE_CLASSES
-from .entity import EedomusEntity, map_device_to_ha_entity
+from .entity import (
+    EedomusEntity,
+    device_periph_id,
+    map_device_to_ha_entity,
+    periph_id_sort_key,
+)
 from .log import get_logger
 from .text_sensor import EedomusTextSensor
+from .units import sensor_class_and_unit
 from .value_resolver import resolve_display_value
 
 _LOGGER = get_logger(__name__)
 
-# Mapping of device_class to default units
-DEVICE_CLASS_UNITS = {
-    "temperature": "°C",
-    "humidity": "%",
-    "illuminance": "lx",
-    "power": "W",
-    "energy": "Wh",
-    "voltage": "V",
-    "current": "A",
+# Device class and unit of the subtypes, when the box reports no unit
+SUBTYPE_DEFAULTS = {
+    "temperature": ("temperature", "°C"),
+    "humidity": ("humidity", "%"),
+    "energy": ("energy", "Wh"),
+    "power": ("power", "W"),
+    "time": (None, "h"),
+    "cpu_usage": ("cpu", "%"),
+    "cpu": ("cpu", "%"),
+    "disk_free_space": ("data_size", "B"),
 }
 
 
@@ -122,44 +130,10 @@ async def async_setup_entry(
             # Create regular sensor entity
             entities.append(EedomusSensor(coordinator, periph_id))
 
-    # Create battery sensor entities for devices with battery information
-    # EXCEPT for children that should be mapped as other sensor types
-    for periph_id, periph in all_peripherals.items():
-        battery_level = periph.get("battery")
-
-        # Debug: Log all devices with battery info
-        if battery_level:
-            _LOGGER.debug(
-                "🔋 Battery info found for %s (%s): %s",
-                periph.get("name", "unknown"),
-                periph_id,
-                battery_level,
-            )
-
-        # Check if device has valid battery information
-        if battery_level and str(battery_level).strip():
-            try:
-                battery_value = int(battery_level)
-                if 0 <= battery_value <= 100:
-                    # Skip if this device should be mapped as a different sensor type
-                    # based on usage_id (children of motion sensors, etc.)
-                    ha_entity = coordinator.data[periph_id].get("ha_entity")
-                    usage_id = periph.get("usage_id")
-
-                    # Create battery sensor entity
-                    battery_entity = EedomusBatterySensor(coordinator, periph_id)
-                    entities.append(battery_entity)
-                    _LOGGER.debug(
-                        "Created battery sensor for %s (%s%%)",
-                        periph.get("name", "unknown"),
-                        battery_value,
-                    )
-            except ValueError:
-                _LOGGER.warning(
-                    "Invalid battery level for %s: %s",
-                    periph.get("name", "unknown"),
-                    battery_level,
-                )
+    # Create one battery sensor per device
+    for periph_id, redundant_ids in _battery_peripherals(all_peripherals).items():
+        entities.append(EedomusBatterySensor(coordinator, periph_id))
+        _remove_battery_sensors(hass, entry, redundant_ids)
 
     # Add timing sensors if they exist in the coordinator
     if hasattr(coordinator, "_timing_sensors") and coordinator._timing_sensors:
@@ -193,6 +167,58 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
+def _battery_level(periph) -> int | None:
+    """Return the battery level of a peripheral, None if it has no valid one."""
+    battery = str((periph or {}).get("battery") or "").strip()
+    if not battery:
+        return None
+    try:
+        level = int(battery)
+    except ValueError:
+        _LOGGER.warning(
+            "Invalid battery level for %s: %s", periph.get("name", "unknown"), battery
+        )
+        return None
+    return level if 0 <= level <= 100 else None
+
+
+def _battery_peripherals(peripherals: dict) -> dict[str, list[str]]:
+    """Choose the peripheral giving the battery level of each device.
+
+    The channels of a battery-powered module all report the same battery: the
+    level of the parent is used, or else the one of the first child that has
+    one. Returns, for each chosen peripheral, the others of its device that
+    report a level too: one that has gone silent may well be back later.
+    """
+    devices = {}
+    for periph_id in sorted(peripherals, key=periph_id_sort_key):
+        device_id = device_periph_id(peripherals, periph_id)
+        devices.setdefault(device_id, []).append(periph_id)
+    chosen = {}
+    for device_id, periph_ids in devices.items():
+        periph_ids.sort(key=lambda periph_id: periph_id != device_id)
+        with_level = [
+            periph_id
+            for periph_id in periph_ids
+            if _battery_level(peripherals[periph_id]) is not None
+        ]
+        if with_level:
+            chosen[with_level[0]] = with_level[1:]
+    return chosen
+
+
+def _remove_battery_sensors(hass, entry, periph_ids: list[str]) -> None:
+    """Remove the battery sensors former releases created for peripherals."""
+    registry = er.async_get(hass)
+    for periph_id in periph_ids:
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_{periph_id}_battery"
+        )
+        if entity_id:
+            _LOGGER.info("Removing redundant battery sensor %s", entity_id)
+            registry.async_remove(entity_id)
+
+
 def is_system_sensor(periph, mapping=None):
     """Check if a peripheral is a system sensor that should be attached to eedomus box."""
     periph_id = periph.get("periph_id")  # Fix: periph_id instead of usage_id
@@ -219,6 +245,9 @@ def is_system_sensor(periph, mapping=None):
 
 class EedomusSensor(EedomusEntity, SensorEntity):
     """Representation of an eedomus sensor."""
+
+    _attr_device_class = None
+    _attr_native_unit_of_measurement = None
 
     def __init__(self, coordinator, periph_id):
         """Initialize the sensor."""
@@ -290,35 +319,17 @@ class EedomusSensor(EedomusEntity, SensorEntity):
         if periph_info.get("ha_entity") == "text_sensor" and not periph_type:
             periph_type = "text"
 
-        # Set default device class for all sensors
-        self._attr_device_class = None
-        self._attr_native_unit_of_measurement = None
-
-        if periph_type == "temperature":
-            self._attr_device_class = "temperature"
-            self._attr_native_unit_of_measurement = "°C"
-        elif periph_type == "humidity":
-            self._attr_device_class = "humidity"
-            self._attr_native_unit_of_measurement = "%"
-        elif periph_type == "energy":
-            self._attr_device_class = "energy"
-            self._attr_native_unit_of_measurement = "Wh"
-        elif periph_type == "power":
-            self._attr_device_class = "power"
-            self._attr_native_unit_of_measurement = "W"
-        elif periph_type == "time":
-            self._attr_device_class = None
-            self._attr_native_unit_of_measurement = "h"
-        elif periph_type == "cpu_usage" or periph_type == "cpu":
-            self._attr_device_class = "cpu"
-            self._attr_native_unit_of_measurement = "%"
-        elif periph_type == "disk_free_space":
-            self._attr_device_class = "data_size"
-            self._attr_native_unit_of_measurement = "B"
-        elif periph_type == "text":
+        if periph_type == "text":
             # Text sensors have no device class and publish non-numeric states
             self._is_text = True
-        # Add more specific types as needed
+        else:
+            self._attr_device_class, self._attr_native_unit_of_measurement = (
+                sensor_class_and_unit(
+                    periph_info.get("unit"),
+                    periph_type,
+                    *SUBTYPE_DEFAULTS.get(periph_type, (None, None)),
+                )
+            )
 
         # Set icon from entity_specifics if available
         entity_specifics = periph_info.get("entity_specifics", {})
@@ -394,17 +405,6 @@ class EedomusSensor(EedomusEntity, SensorEntity):
             return None  # Return None if not numeric
 
     @property
-    def device_class(self):
-        """Return the device class of the sensor."""
-        # Use the device_class set in __init__ or fall back to dynamic detection
-        if hasattr(self, "_attr_device_class"):
-            return self._attr_device_class
-
-        periph_info = self.coordinator.data[self._periph_id]
-        value_type = periph_info.get("value_type")
-        unit = periph_info.get("unit")
-
-    @property
     def state_class(self):
         """Return the state class of the sensor."""
         # Text sensors should not have a state class
@@ -413,41 +413,6 @@ class EedomusSensor(EedomusEntity, SensorEntity):
         # For numeric sensors, we could add measurement state class
         # But for now, we'll keep it simple
         return None
-
-    @property
-    def native_unit_of_measurement(self):
-        """Return the unit of measurement."""
-        # Use the unit set in __init__ or fall back to dynamic detection
-        if hasattr(self, "_attr_native_unit_of_measurement"):
-            return self._attr_native_unit_of_measurement
-
-        unit = self.coordinator.data[self._periph_id].get("unit")
-        _LOGGER.debug(
-            "Sensor %s (periph_id=%s) unit_of_measurement: %s",
-            self.coordinator.data[self._periph_id].get("name", "unknown"),
-            self._periph_id,
-            unit,
-        )
-
-        # If unit is None, use default unit based on device_class
-        if unit is None:
-            device_class = self.device_class
-            if device_class in DEVICE_CLASS_UNITS:
-                return DEVICE_CLASS_UNITS[device_class]
-            else:
-                _LOGGER.warning(
-                    "Missing unit of measurement for sensor %s (periph_id=%s, device_class=%s)",
-                    self.coordinator.data[self._periph_id].get("name", "unknown"),
-                    self._periph_id,
-                    device_class,
-                )
-                return None
-
-        # Normalize unit for 'illuminance' device_class
-        if self.device_class == "illuminance" and unit == "Lux":
-            return "lx"
-
-        return unit
 
     @property
     def extra_state_attributes(self):
@@ -584,7 +549,8 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
         super().__init__(coordinator, periph_id)
 
         # Configure battery sensor attributes
-        device_name = self.coordinator.data[periph_id].get("name", "Unknown Device")
+        periph_data = self._get_periph_data() or {}
+        device_name = periph_data.get("name", "Unknown Device")
         self._attr_name = f"{device_name} Battery"
         # A derived real name replaces the base translated fallback
         self._adopt_derived_name()
@@ -604,36 +570,17 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         """Return the battery level."""
-        battery_level = self.coordinator.data[self._periph_id].get("battery", "")
-
-        if battery_level and str(battery_level).strip():
-            try:
-                return int(battery_level)
-            except ValueError:
-                _LOGGER.warning(
-                    "Invalid battery level for %s: %s", self._attr_name, battery_level
-                )
-
-        return None
+        return _battery_level(self._get_periph_data())
 
     @property
     def available(self) -> bool:
         """Return True if battery data is available."""
-        periph_data = self._get_periph_data()
-        if periph_data is None:
-            return False
-
-        battery_level = periph_data.get("battery", "")
-        return (
-            battery_level
-            and str(battery_level).strip()
-            and str(battery_level).isdigit()
-        )
+        return self.native_value is not None
 
     @property
     def extra_state_attributes(self) -> dict:
         """Return additional state attributes."""
-        periph_data = self.coordinator.data[self._periph_id]
+        periph_data = self._get_periph_data() or {}
         battery_level = self.native_value
 
         # Determine battery status
@@ -659,7 +606,6 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
     async def async_update(self) -> None:
         """Update the battery sensor."""
         await super().async_update()
-        battery_level = self.coordinator.data[self._periph_id].get("battery", "")
         _LOGGER.debug(
-            "🔋 Updated battery sensor %s: %s%%", self._attr_name, battery_level
+            "🔋 Updated battery sensor %s: %s%%", self._attr_name, self.native_value
         )
