@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import COORDINATOR, DOMAIN
 from .entity import EedomusEntity
+from .light_or_switch import CHOSEN_KEY
 from .log import get_logger
 
 _LOGGER = get_logger(__name__)
@@ -145,6 +146,10 @@ async def async_setup_entry(
                 periph_id,
             )
 
+        # Whatever its name, the choice made in the options stands
+        if periph.get(CHOSEN_KEY):
+            should_be_sensor = False
+
         if should_be_sensor:
             _LOGGER.debug(
                 "Remapping switch '%s' (%s) as sensor - detected as consumption monitor",
@@ -198,6 +203,12 @@ class EedomusSwitch(EedomusEntity, SwitchEntity):
             periph_data.get("last_value"),
             periph_data.get("name"),
         )
+        if periph_data.get(CHOSEN_KEY):
+            # It may be a dimmer, on at any level
+            try:
+                return float(value) > 0
+            except (TypeError, ValueError):
+                return False
         return value == "100"
 
     async def async_turn_on(self, **kwargs):

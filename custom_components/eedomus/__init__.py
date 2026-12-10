@@ -41,6 +41,7 @@ from .const import (
 from .coordinator import EedomusDataUpdateCoordinator
 from .eedomus_client import EedomusClient
 from .entity import _get_config_value
+from .light_or_switch import async_move_entities
 from .log import get_logger
 
 # Import service setup
@@ -613,6 +614,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Forward setup to platforms. Push-only mode has no coordinator, hence no
     # entity: those of the pull mode wait in the entity registry.
     if coordinator:
+        # Follow the peripherals that went from light to switch, or back
+        async_move_entities(hass, entry, coordinator.data)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Note: Configuration manager has been removed - using YAML-based configuration only

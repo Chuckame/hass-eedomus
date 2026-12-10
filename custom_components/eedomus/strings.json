@@ -184,15 +184,22 @@
           "php_fallback_script_name": "PHP fallback script name",
           "php_fallback_timeout": "PHP fallback timeout (seconds)",
           "http_request_timeout": "HTTP request timeout (seconds)",
+          "relays_as_switch": "Expose on/off lights as switches",
+          "force_light": "Always expose as lights",
+          "force_switch": "Always expose as switches",
           "rename_entity_ids": "Rename existing entity IDs to eedomus_[API code]"
         },
         "data_description": {
+          "relays_as_switch": "Lights that cannot dim (on/off relays) become switch entities; dimmers and RGBW lights stay lights. The name, area and other customizations of the entities are kept, but their ID changes from light.* to switch.* and their history starts again: automations, scripts and dashboards that use them are not rewritten, and calls to light.* services must be changed to switch.*. Unticking the box reverts the change.",
+          "force_light": "These peripherals are lights whatever the option above says. Automations calling switch.* services on them must be changed to light.*.",
+          "force_switch": "These peripherals are switches whatever the option above says, even if they can dim. Automations calling light.* services on them must be changed to switch.*.",
           "rename_entity_ids": "One-time action, run when you submit the form. The entities of this box get an ID based on their eedomus API code, which does not depend on the name of the peripheral. History and statistics are kept. Warning: automations, scripts and dashboards that use the old entity IDs are not rewritten, you have to update them yourself."
         }
       }
     },
     "error": {
-      "invalid_yaml": "Invalid YAML: {error}"
+      "invalid_yaml": "Invalid YAML: {error}",
+      "light_and_switch": "The same peripheral cannot be forced both as a light and as a switch."
     }
   },
   "services": {

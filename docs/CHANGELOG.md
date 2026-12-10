@@ -4,6 +4,12 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- On/off lighting relays can be exposed as switches: new options
+  `relays_as_switch` (off by default; dimmers and RGBW lights stay lights),
+  `force_light` and `force_switch` (per peripheral, whatever is detected).
+  The existing entity follows, with its object ID and its customizations,
+  when the options are saved. Automations, scripts and dashboards are not
+  rewritten: calls to `light.*` services must become `switch.*`
 - Entity IDs based on the eedomus API code: new entities are named
   `<domain>.eedomus_<API code>` (plus `_battery`, `_history` or
   `_history_progress` for the derived sensors), so renaming a peripheral

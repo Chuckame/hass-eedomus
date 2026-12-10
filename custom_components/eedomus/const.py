@@ -49,6 +49,10 @@ DEFAULT_ENABLE_PANEL = True  # Panel enabled by default
 CONF_REMOVE_ENTITIES = "remove_entities"
 # Action of the options form, never stored in the options
 CONF_RENAME_ENTITY_IDS = "rename_entity_ids"
+# Light or switch (see light_or_switch.py)
+CONF_RELAYS_AS_SWITCH = "relays_as_switch"
+CONF_FORCE_LIGHT = "force_light"
+CONF_FORCE_SWITCH = "force_switch"
 CONF_HTTP_REQUEST_TIMEOUT = "http_request_timeout"
 CONF_MAX_CONCURRENT_REQUESTS = "max_concurrent_requests"
 CONF_MIN_REQUEST_DELAY = "min_request_delay"

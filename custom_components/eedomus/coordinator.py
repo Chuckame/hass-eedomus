@@ -30,6 +30,7 @@ from .const import (
 )
 from .eedomus_client import is_auth_error
 from .entity import _get_config_value, get_entry_prefix, map_device_to_ha_entity
+from .light_or_switch import apply_light_or_switch
 from .log import box_log_context, get_logger, resolve_box_tag
 
 _LOGGER = get_logger(__name__)
@@ -288,6 +289,16 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 parent_child_relations=parent_child_relations,
             )
             aggregated_data[periph_id].update(eedomus_mapping)
+
+        # Phase 4: lights exposed as switches, or the reverse, by the options
+        apply_light_or_switch(
+            self.hass,
+            getattr(self, "config_entry", None),
+            aggregated_data,
+            complete=bool(
+                peripherals and peripherals_value_list and peripherals_caract
+            ),
+        )
 
         # Size logs
         _LOGGER.info(

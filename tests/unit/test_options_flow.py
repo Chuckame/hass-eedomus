@@ -20,10 +20,12 @@ pytestmark = pytest.mark.unit
 
 
 def make_flow(options=None, data=None):
-    flow = EedomusOptionsFlow(SimpleNamespace(data=data or {}, options=options or {}))
+    entry = SimpleNamespace(entry_id="test", data=data or {}, options=options or {})
+    flow = EedomusOptionsFlow(entry)
     # In real HA, OptionsFlow.config_entry is set by the framework.
-    flow.config_entry = SimpleNamespace(data=data or {}, options=options or {})
+    flow.config_entry = entry
     flow.hass = MagicMock()
+    flow.hass.data = {}
     return flow
 
 

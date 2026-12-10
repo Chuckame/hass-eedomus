@@ -52,13 +52,8 @@ async def async_setup_entry(
         parent_data = coordinator.data.get(parent_id) or {}
         if parent_data.get("ha_entity") == "light":
             # children are managed by the parent... is this a good idea?
+            # (those with usage_id=1 are handled in light_or_switch.py)
             eedomus_mapping = None
-            if periph.get("usage_id") == "1":
-                eedomus_mapping = {
-                    "ha_entity": "light",
-                    "ha_subtype": "brightness",
-                    "justification": "Parent is a light",
-                }
             # Removed usage_id=82 mapping as it's now handled by the main mapping system as "select"
             if periph.get("usage_id") == "26":
                 eedomus_mapping = {
