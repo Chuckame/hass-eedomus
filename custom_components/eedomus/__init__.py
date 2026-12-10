@@ -613,8 +613,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     else:
         _LOGGER.info("Api Proxy mode disabled")
 
-    # Forward setup to platforms
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Forward setup to platforms. Push-only mode has no coordinator, hence no
+    # entity: those of the pull mode wait in the entity registry.
+    if coordinator:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Note: Configuration manager has been removed - using YAML-based configuration only
     _LOGGER.info("Eedomus integration initialized successfully")
@@ -720,13 +722,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     This function cleans up the integration by unloading platforms and removing
     the entry data from the Home Assistant data store.
     """
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+    entry_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    coordinator = entry_data.get(COORDINATOR) if isinstance(entry_data, dict) else None
+    # Without a coordinator (push-only mode), no platform was set up
+    unload_ok = coordinator is None or await hass.config_entries.async_unload_platforms(
+        entry, PLATFORMS
+    )
+    if unload_ok:
         # AD-2 (story 1.4): unload = await + flush - the background
         # drain worker stops and the persisted progress is flushed.
-        entry_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-        coordinator = (
-            entry_data.get(COORDINATOR) if isinstance(entry_data, dict) else None
-        )
         if coordinator is not None and hasattr(coordinator, "async_shutdown_backfill"):
             try:
                 await coordinator.async_shutdown_backfill()

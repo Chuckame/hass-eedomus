@@ -209,7 +209,8 @@ class TestAsyncSetupEntryWiring:
         ingest.assert_awaited_once_with(hass)
         setup_domain_services.assert_awaited_once_with(hass)
         setup_panel.assert_awaited_once_with(hass)
-        hass.config_entries.async_forward_entry_setups.assert_awaited_once()
+        # Push-only mode: no coordinator, so no platform to set up
+        hass.config_entries.async_forward_entry_setups.assert_not_awaited()
 
     def _make_api_entry(self):
         """A version-4 entry in API Eedomus mode (the coordinator path)."""
@@ -286,6 +287,7 @@ class TestAsyncSetupEntryWiring:
         assert await eedomus_init.async_setup_entry(hass, entry) is True
 
         retire.assert_called_once_with(wave)
+        hass.config_entries.async_forward_entry_setups.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_failed_first_refresh_keeps_previous_wave(self, monkeypatch):
