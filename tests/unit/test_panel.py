@@ -43,6 +43,7 @@ def make_hass(registered=False):
     hass = MagicMock()
     hass.data = {DOMAIN: {"panel_registered": registered}}
     hass.http.async_register_static_paths = AsyncMock()
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     return hass
 
 
@@ -80,6 +81,36 @@ class TestSetupPanel:
         )
 
         assert hass.data[DOMAIN]["panel_registered"] is True
+
+    @pytest.mark.asyncio
+    async def test_manifest_is_read_in_the_executor(self, monkeypatch):
+        """The manifest read is disk I/O: async_setup_panel must hand it
+        to the executor, never run it on the event loop."""
+        hass = make_hass()
+        monkeypatch.setattr(panel_module, "async_register_panel", AsyncMock())
+        in_executor = False
+        reads: list[bool] = []
+        real_read_text = Path.read_text
+
+        def spy_read_text(path, *args, **kwargs):
+            if path.name == "manifest.json":
+                reads.append(in_executor)
+            return real_read_text(path, *args, **kwargs)
+
+        async def executor_job(func, *args):
+            nonlocal in_executor
+            in_executor = True
+            try:
+                return func(*args)
+            finally:
+                in_executor = False
+
+        monkeypatch.setattr(Path, "read_text", spy_read_text)
+        hass.async_add_executor_job = executor_job
+
+        await async_setup_panel(hass)
+
+        assert reads == [True]
 
     @pytest.mark.asyncio
     async def test_static_path_serves_real_www_assets(self):
