@@ -4,6 +4,16 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- Entity IDs based on the eedomus API code: new entities are named
+  `<domain>.eedomus_<API code>` (plus `_battery`, `_history` or
+  `_history_progress` for the derived sensors), so renaming a peripheral
+  on the box no longer matters. The displayed name does not change, and
+  neither do the IDs of the entities already registered
+- New action in the options form to rename the existing entity IDs the
+  same way. History and statistics follow; automations, scripts and
+  dashboards are not rewritten. An entity is skipped, with a warning in
+  the log, when its new ID is taken or already has statistics (old
+  releases imported the history to a fictitious `sensor.eedomus_<API code>`)
 - No runtime requirement of our own any more: `aiohttp`, `requests` and
   `yarl` are gone from the manifest (Home Assistant supplies `aiohttp`,
   the other two are not imported by the integration), and the undeclared

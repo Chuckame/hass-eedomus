@@ -80,8 +80,22 @@ Au moins un des modes `api_eedomus` / `enable_api_proxy` doit être activé.
 | `php_fallback_script_name` | texte | `fallback.php` | Nom du script de fallback sur la box |
 | `php_fallback_timeout` | entier | `5` | Timeout des requêtes de fallback (secondes) |
 | `http_request_timeout` | entier | `10` | Timeout des requêtes vers l'API eedomus (secondes) |
+| `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
 
 `scan_interval` recommandé : 30-60 s pour tester, 300 s (défaut) en production, 600-900 s pour les grosses installations.
+
+### Identifiants d'entité
+
+Les nouvelles entités reçoivent un identifiant basé sur le code API eedomus du périphérique, qui survit à un renommage sur la box :
+
+| Entité | Identifiant |
+|--------|-------------|
+| Entité principale | `<domaine>.eedomus_<code API>` |
+| Niveau de batterie | `sensor.eedomus_<code API>_battery` |
+| Historique | `sensor.eedomus_<code API>_history` |
+| Progression de l'import d'historique | `sensor.eedomus_<code API>_history_progress` |
+
+Le nom affiché reste celui d'eedomus. Les entités déjà existantes gardent leur identifiant. Pour les renommer, cochez **Renommer les identifiants d'entité existants** dans les options : leur historique et leurs statistiques suivent, mais **les automatisations, scripts et tableaux de bord qui utilisent les anciens identifiants ne sont pas réécrits**. Le journal liste chaque renommage (`custom_components.eedomus.entity_ids`, niveau `info`) et chaque entité non renommée parce que son nouvel identifiant est déjà pris.
 
 ## Multi-box
 

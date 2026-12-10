@@ -155,7 +155,11 @@
           "php_fallback_enabled": "Activer le repli PHP pour les valeurs refusées",
           "php_fallback_script_name": "Nom du script de repli PHP",
           "php_fallback_timeout": "Délai du repli PHP (secondes)",
-          "http_request_timeout": "Délai d'attente des requêtes HTTP (secondes)"
+          "http_request_timeout": "Délai d'attente des requêtes HTTP (secondes)",
+          "rename_entity_ids": "Renommer les identifiants d'entité existants en eedomus_[code API]"
+        },
+        "data_description": {
+          "rename_entity_ids": "Action ponctuelle, exécutée à la validation du formulaire. Les entités de cette box reçoivent un identifiant basé sur leur code API eedomus, qui ne dépend pas du nom du périphérique. L'historique et les statistiques sont conservés. Attention : les automatisations, scripts et tableaux de bord qui utilisent les anciens identifiants ne sont pas réécrits, vous devez les mettre à jour vous-même."
         }
       }
     },

@@ -12,6 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTR_PERIPH_ID, DOMAIN
 from .device_mapping import load_and_merge_yaml_mappings, load_yaml_mappings
+from .entity_ids import PeriphEntityIdMixin
 from .log import get_logger
 from .mapping_registry import print_mapping_summary, register_device_mapping
 from .mapping_rules import evaluate_conditions
@@ -187,7 +188,7 @@ def get_entry_prefix(coordinator) -> str:
     return get_coordinator_entry_id(coordinator) or "unknown_entry"
 
 
-class EedomusEntity(CoordinatorEntity):
+class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
     """Base class for eedomus entities.
 
     Provides common functionality for all eedomus device entities in Home Assistant.

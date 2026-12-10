@@ -27,6 +27,7 @@ from .const import (
     CONF_PHP_FALLBACK_ENABLED,
     CONF_PHP_FALLBACK_SCRIPT_NAME,
     CONF_PHP_FALLBACK_TIMEOUT,
+    CONF_RENAME_ENTITY_IDS,
     CONF_SCAN_INTERVAL,
     CONF_USE_YAML,
     CONF_YAML_CONTENT,
@@ -47,6 +48,7 @@ from .const import (
     YAML_MAPPING_SCHEMA,
 )
 from .entity import _get_config_value
+from .entity_ids import async_rename_entity_ids
 from .log import get_logger
 
 _LOGGER = get_logger(__name__)
@@ -150,6 +152,13 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
 
         # Handle form submission
         if user_input is not None:
+            user_input = dict(user_input)
+            # An action, not an option: it must never be stored.
+            if user_input.pop(CONF_RENAME_ENTITY_IDS, False):
+                try:
+                    await async_rename_entity_ids(self.hass, self._config_entry)
+                except Exception:
+                    _LOGGER.exception("Failed to rename the entity IDs")
             # Overlay the submitted fields on the existing options: keys the
             # form does not manage must survive the save.
             # Uses async_create_entry as per HA best practices.
@@ -207,6 +216,7 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                         CONF_HTTP_REQUEST_TIMEOUT,
                         default=current[CONF_HTTP_REQUEST_TIMEOUT],
                     ): int,
+                    vol.Optional(CONF_RENAME_ENTITY_IDS, default=False): bool,
                 }
             ),
         )

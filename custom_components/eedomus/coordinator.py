@@ -2687,6 +2687,13 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                     return 0
                 statistics_data = backfilled
 
+            # The query above yields to the event loop: follow an entity renamed
+            # meanwhile, or the import would recreate its old statistic_id.
+            entity_id = (
+                self._resolve_main_entity_id(periph_id, allow_suffixed=False)
+                or entity_id
+            )
+
             metadata = {
                 "statistic_id": entity_id,
                 # "recorder" is required by async_import_statistics

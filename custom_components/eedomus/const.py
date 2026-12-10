@@ -47,6 +47,8 @@ CONF_ENABLE_WEBHOOK = "enable_webhook"
 CONF_ENABLE_PANEL = "enable_panel"
 DEFAULT_ENABLE_PANEL = True  # Panel enabled by default
 CONF_REMOVE_ENTITIES = "remove_entities"
+# Action of the options form, never stored in the options
+CONF_RENAME_ENTITY_IDS = "rename_entity_ids"
 CONF_HTTP_REQUEST_TIMEOUT = "http_request_timeout"
 CONF_MAX_CONCURRENT_REQUESTS = "max_concurrent_requests"
 CONF_MIN_REQUEST_DELAY = "min_request_delay"

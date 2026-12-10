@@ -531,6 +531,12 @@ class TestOptionsFlowSection:
                 f"options form schema — fields without a label: "
                 f"{missing}, labels without a field: {extra}"
             )
+            described = tree["options"]["step"]["init"].get("data_description") or {}
+            orphans = sorted(set(described) - set(fields))
+            assert not orphans, (
+                f"{label}: options.step.init.data_description describes "
+                f"unknown fields: {orphans}"
+            )
 
     def test_yaml_editor_fields_match_data_labels(self):
         fields = _options_yaml_editor_schema_fields()
