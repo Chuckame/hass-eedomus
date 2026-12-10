@@ -370,6 +370,7 @@ class TestFlowStepsPresent:
         "options.step.init.title",
         "options.step.init.description",
         "options.error.invalid_yaml",
+        "options.error.light_and_switch",
     ]
 
     def _dig(self, tree, dotted):

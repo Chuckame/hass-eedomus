@@ -22,11 +22,14 @@ from .const import (
     CONF_ENABLE_PANEL,
     CONF_ENABLE_SET_VALUE_RETRY,
     CONF_ENABLE_WEBHOOK,
+    CONF_FORCE_LIGHT,
+    CONF_FORCE_SWITCH,
     CONF_HISTORY_PERIPHERALS_PER_SCAN,
     CONF_HTTP_REQUEST_TIMEOUT,
     CONF_PHP_FALLBACK_ENABLED,
     CONF_PHP_FALLBACK_SCRIPT_NAME,
     CONF_PHP_FALLBACK_TIMEOUT,
+    CONF_RELAYS_AS_SWITCH,
     CONF_RENAME_ENTITY_IDS,
     CONF_SCAN_INTERVAL,
     CONF_USE_YAML,
@@ -49,7 +52,9 @@ from .const import (
 )
 from .entity import _get_config_value
 from .entity_ids import async_rename_entity_ids
+from .light_or_switch import LIGHT_OR_SWITCH
 from .log import get_logger
+from .peripheral_selector import entry_peripherals, peripheral_selector
 
 _LOGGER = get_logger(__name__)
 
@@ -74,6 +79,9 @@ _OPTION_DEFAULTS = {
     CONF_PHP_FALLBACK_SCRIPT_NAME: DEFAULT_PHP_FALLBACK_SCRIPT_NAME,
     CONF_PHP_FALLBACK_TIMEOUT: DEFAULT_PHP_FALLBACK_TIMEOUT,
     CONF_HTTP_REQUEST_TIMEOUT: DEFAULT_HTTP_REQUEST_TIMEOUT,
+    CONF_RELAYS_AS_SWITCH: False,
+    CONF_FORCE_LIGHT: [],
+    CONF_FORCE_SWITCH: [],
 }
 
 
@@ -150,19 +158,33 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
         # Options in effect, needed for both the form defaults and the save
         current = self._copy_config_to_options()
 
+        errors = {}
+
         # Handle form submission
         if user_input is not None:
-            user_input = dict(user_input)
-            # An action, not an option: it must never be stored.
-            if user_input.pop(CONF_RENAME_ENTITY_IDS, False):
-                try:
-                    await async_rename_entity_ids(self.hass, self._config_entry)
-                except Exception:
-                    _LOGGER.exception("Failed to rename the entity IDs")
             # Overlay the submitted fields on the existing options: keys the
-            # form does not manage must survive the save.
-            # Uses async_create_entry as per HA best practices.
-            return self.async_create_entry(data={**current, **user_input})
+            # form does not manage must survive the save. A selector left
+            # empty may not be submitted at all: it means an empty list.
+            current = {
+                **current,
+                CONF_FORCE_LIGHT: [],
+                CONF_FORCE_SWITCH: [],
+                **user_input,
+            }
+            if set(current[CONF_FORCE_LIGHT]) & set(current[CONF_FORCE_SWITCH]):
+                errors["base"] = "light_and_switch"
+            else:
+                # An action, not an option: it must never be stored.
+                if current.pop(CONF_RENAME_ENTITY_IDS, False):
+                    try:
+                        await async_rename_entity_ids(self.hass, self._config_entry)
+                    except Exception:
+                        _LOGGER.exception("Failed to rename the entity IDs")
+                # Uses async_create_entry as per HA best practices.
+                return self.async_create_entry(data=current)
+
+        peripherals = entry_peripherals(self.hass, self._config_entry, LIGHT_OR_SWITCH)
+        lights, switches = current[CONF_FORCE_LIGHT], current[CONF_FORCE_SWITCH]
 
         # Show comprehensive options form
         return self.async_show_form(
@@ -216,9 +238,23 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                         CONF_HTTP_REQUEST_TIMEOUT,
                         default=current[CONF_HTTP_REQUEST_TIMEOUT],
                     ): int,
-                    vol.Optional(CONF_RENAME_ENTITY_IDS, default=False): bool,
+                    vol.Optional(
+                        CONF_RELAYS_AS_SWITCH, default=current[CONF_RELAYS_AS_SWITCH]
+                    ): bool,
+                    # As a default, they would come back once cleared
+                    vol.Optional(
+                        CONF_FORCE_LIGHT, description={"suggested_value": lights}
+                    ): peripheral_selector(peripherals, lights),
+                    vol.Optional(
+                        CONF_FORCE_SWITCH, description={"suggested_value": switches}
+                    ): peripheral_selector(peripherals, switches),
+                    vol.Optional(
+                        CONF_RENAME_ENTITY_IDS,
+                        default=current.get(CONF_RENAME_ENTITY_IDS, False),
+                    ): bool,
                 }
             ),
+            errors=errors,
         )
 
     async def _async_yaml_editor_placeholders(

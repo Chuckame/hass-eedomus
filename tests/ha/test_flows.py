@@ -29,9 +29,16 @@ RUNTIME_DEFAULTS = {
     "php_fallback_script_name": "fallback.php",
     "php_fallback_timeout": 5,
     "http_request_timeout": 10,
+    "relays_as_switch": False,
+    "force_light": [],
+    "force_switch": [],
 }
+# Multiple selectors have no default: it would come back once cleared
+SELECTORS = {"force_light", "force_switch"}
 # The form also has an action: always unticked, never stored
-FORM_DEFAULTS = RUNTIME_DEFAULTS | {"rename_entity_ids": False}
+FORM_DEFAULTS = {k: v for k, v in RUNTIME_DEFAULTS.items() if k not in SELECTORS} | {
+    "rename_entity_ids": False
+}
 # Values a user may have picked in the config flow: all non-default
 CONFIG_FLOW_VALUES = {
     "enable_api_proxy": True,

@@ -69,11 +69,22 @@ def _install_homeassistant_stubs():
     # cv.Invalid must exist: config_manager catches (vol.Invalid, cv.Invalid)
     ha_cv.Invalid = type("Invalid", (Exception,), {})
 
-    # homeassistant.helpers.selector - form fields of the config flow
+    # homeassistant.helpers.selector - form fields of the config and options flows
     ha_selector = module("homeassistant.helpers.selector")
     ha_selector.TextSelector = lambda config: str
     ha_selector.TextSelectorConfig = dict
     ha_selector.TextSelectorType = types.SimpleNamespace(PASSWORD="password")
+
+    class _StubSelectSelector:
+        def __init__(self, config):
+            self.config = config
+
+        def __call__(self, data):
+            return data
+
+    ha_selector.SelectSelector = _StubSelectSelector
+    ha_selector.SelectSelectorConfig = dict
+    ha_selector.SelectSelectorMode = types.SimpleNamespace(DROPDOWN="dropdown")
 
     # homeassistant.helpers.entity
     ha_entity = module("homeassistant.helpers.entity")
