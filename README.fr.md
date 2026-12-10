@@ -62,6 +62,12 @@ Au moins un des modes `api_eedomus` / `enable_api_proxy` doit être activé.
 - **API Proxy (webhook, push)** : la box pousse ses mises à jour vers Home Assistant en quasi temps réel. Fonctionnalités limitées (pas d'historique).
 - **Combiné (recommandé)** : les deux modes ensemble, redondance et réactivité.
 
+### Reconfigurer / se ré-authentifier
+
+Pour changer l'adresse de la box, les identifiants API ou les modes de connexion, **ne supprimez pas l'intégration** : **Réglages** > **Appareils et Services** > Eedomus > menu à trois points > **Reconfigurer**. Laissez le secret vide pour conserver l'actuel. Les nouveaux réglages sont testés avant d'être enregistrés ; les entités, leurs identifiants et leur historique sont conservés. Une box qui n'a aucun des périphériques connus est refusée : ajoutez-la comme autre instance (voir [Multi-box](#multi-box)).
+
+Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : suivez la notification dans **Réglages**.
+
 ## Options
 
 **Réglages** > **Appareils et Services** > Eedomus > **Configurer** :

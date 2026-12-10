@@ -11,7 +11,13 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .const import (
     CONF_API_HOST,
@@ -31,6 +37,7 @@ from .const import (
     CONF_PHP_FALLBACK_SCRIPT_NAME,
     CONF_PHP_FALLBACK_TIMEOUT,
     CONF_REMOVE_ENTITIES,
+    COORDINATOR,
     DEFAULT_API_HOST,
     DEFAULT_API_PROXY_DISABLE_SECURITY,
     DEFAULT_API_SECRET,
@@ -50,7 +57,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
-from .eedomus_client import EedomusClient
+from .eedomus_client import EedomusClient, is_auth_error
 from .entity import _get_config_value
 from .log import get_logger
 
@@ -69,6 +76,10 @@ CONF_SCAN_INTERVAL = "scan_interval"
 
 class EedomusConnectionTestError(Exception):
     """API Eedomus connection test failed (config.error.cannot_connect)."""
+
+
+class EedomusInvalidAuthError(EedomusConnectionTestError):
+    """The box rejected the API credentials (config.error.invalid_auth)."""
 
 
 class EedomusValidationError(Exception):
@@ -129,6 +140,28 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
         vol.Optional(
             CONF_PHP_FALLBACK_TIMEOUT, default=DEFAULT_PHP_FALLBACK_TIMEOUT
         ): int,
+    }
+)
+
+_SECRET_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+# The current values are suggested, not set as defaults: a default would come
+# back when the user empties the field. The stored secret is never displayed.
+STEP_RECONFIGURE_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_API_HOST): str,
+        vol.Optional(CONF_HISTORY_API_HOST): str,
+        vol.Optional(CONF_API_USER): str,
+        vol.Optional(CONF_API_SECRET): _SECRET_SELECTOR,
+        vol.Required(CONF_ENABLE_API_EEDOMUS): bool,
+        vol.Required(CONF_ENABLE_API_PROXY): bool,
+    }
+)
+
+STEP_REAUTH_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_API_USER): str,
+        vol.Required(CONF_API_SECRET): _SECRET_SELECTOR,
     }
 )
 
@@ -206,15 +239,6 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Validate the user input allows us to connect."""
         _LOGGER.info("Starting input validation for eedomus configuration")
 
-        # Basic validation - API host is always required
-        if not data[CONF_API_HOST] or not data[CONF_API_HOST].strip():
-            _LOGGER.error("Validation failed: API host is empty")
-            raise EedomusValidationError(
-                "API host cannot be empty",
-                error_key="empty_api_host",
-                error_field=CONF_API_HOST,
-            )
-
         # Validate scan interval (validate even outside API Eedomus mode)
         scan_interval = data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         if scan_interval < 30:
@@ -254,6 +278,33 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 error_field=CONF_MIN_REQUEST_DELAY,
             )
 
+        await self._async_validate_connection(data)
+
+        # Generate appropriate title based on enabled modes
+        modes = []
+        if data.get(CONF_ENABLE_API_EEDOMUS, DEFAULT_CONF_ENABLE_API_EEDOMUS):
+            modes.append("Eedomus API")
+        if data.get(CONF_ENABLE_API_PROXY, DEFAULT_CONF_ENABLE_API_PROXY):
+            modes.append("Proxy")
+
+        return {"title": f"Eedomus ({data[CONF_API_HOST]}) - {' + '.join(modes)} Mode"}
+
+    async def _async_validate_connection(
+        self, data: dict[str, Any]
+    ) -> EedomusClient | None:
+        """Validate the connection settings and test them on the box.
+
+        Returns the client, None in push-only mode (nothing to connect to).
+        """
+        # Basic validation - API host is always required
+        if not data[CONF_API_HOST] or not data[CONF_API_HOST].strip():
+            _LOGGER.error("Validation failed: API host is empty")
+            raise EedomusValidationError(
+                "API host cannot be empty",
+                error_key="empty_api_host",
+                error_field=CONF_API_HOST,
+            )
+
         # Check which modes are enabled
         api_eedomus_enabled = data.get(
             CONF_ENABLE_API_EEDOMUS, DEFAULT_CONF_ENABLE_API_EEDOMUS
@@ -267,6 +318,8 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             api_eedomus_enabled,
             api_proxy_enabled,
         )
+
+        client = None
 
         # Validate API Eedomus mode requirements
         if api_eedomus_enabled:
@@ -285,68 +338,13 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     error_field=CONF_API_SECRET,
                 )
 
-            # Test the connection for API Eedomus mode
-            session = async_get_clientsession(self.hass)
-
-            client = EedomusClient(
-                session=session,
-                config_entry=ConfigEntry(
-                    version=1,
-                    domain=DOMAIN,
-                    title=data[CONF_API_HOST],
-                    data={
-                        "api_host": data[CONF_API_HOST],
-                        "api_user": data[CONF_API_USER],
-                        "api_secret": data[CONF_API_SECRET],
-                        # Optional history endpoint override (empty =
-                        # eedomus cloud); the E2E-sim strate's
-                        # simulated box fills it through this flow.
-                        CONF_HISTORY_API_HOST: data.get(CONF_HISTORY_API_HOST, ""),
-                        CONF_ENABLE_HISTORY: data.get(CONF_ENABLE_HISTORY, False),
-                        CONF_SCAN_INTERVAL: scan_interval,
-                        CONF_ENABLE_API_EEDOMUS: api_eedomus_enabled,
-                        CONF_ENABLE_API_PROXY: api_proxy_enabled,
-                        CONF_ENABLE_SET_VALUE_RETRY: data.get(
-                            CONF_ENABLE_SET_VALUE_RETRY, DEFAULT_ENABLE_SET_VALUE_RETRY
-                        ),
-                        CONF_API_PROXY_DISABLE_SECURITY: data.get(
-                            CONF_API_PROXY_DISABLE_SECURITY,
-                            DEFAULT_API_PROXY_DISABLE_SECURITY,
-                        ),
-                    },
-                    source="user",
-                    unique_id=f"eedomus_{data[CONF_API_HOST]}",
-                    discovery_keys=None,
-                    minor_version=None,
-                    options={
-                        CONF_PHP_FALLBACK_ENABLED: data.get(
-                            CONF_PHP_FALLBACK_ENABLED, DEFAULT_PHP_FALLBACK_ENABLED
-                        ),
-                        CONF_PHP_FALLBACK_SCRIPT_NAME: data.get(
-                            CONF_PHP_FALLBACK_SCRIPT_NAME,
-                            DEFAULT_PHP_FALLBACK_SCRIPT_NAME,
-                        ),
-                        CONF_PHP_FALLBACK_TIMEOUT: data.get(
-                            CONF_PHP_FALLBACK_TIMEOUT, DEFAULT_PHP_FALLBACK_TIMEOUT
-                        ),
-                    },
-                    subentries_data=None,
-                ),
-            )
-            _LOGGER.debug("Config flow validate input: %s", client)
-
-            # Test the connection by trying to fetch peripheral list
+            client = self._create_client(data)
             try:
-                rdata = await client.auth_test()
+                response = await client.auth_test()
             except Exception as e:
                 _LOGGER.error("API Eedomus connection test failed: %s", str(e))
                 raise EedomusConnectionTestError() from e
-            if not rdata or rdata.get("success", 0) != 1:
-                _LOGGER.error(
-                    "Cannot connect to eedomus API - "
-                    "please check your credentials and host"
-                )
-                raise EedomusConnectionTestError()
+            self._check_response(response)
             _LOGGER.info("API Eedomus connection test successful")
 
         # API Proxy mode validation
@@ -365,14 +363,219 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 error_key="no_mode_enabled",
             )
 
-        # Generate appropriate title based on enabled modes
-        modes = []
-        if api_eedomus_enabled:
-            modes.append("Eedomus API")
-        if api_proxy_enabled:
-            modes.append("Proxy")
+        return client
 
-        return {"title": f"Eedomus ({data[CONF_API_HOST]}) - {' + '.join(modes)} Mode"}
+    @staticmethod
+    def _check_response(response: dict[str, Any] | None) -> None:
+        """Raise when the box did not accept a request of the connection test."""
+        if is_auth_error(response):
+            _LOGGER.error("The eedomus box rejected the API credentials")
+            raise EedomusInvalidAuthError()
+        if not response or response.get("success", 0) != 1:
+            _LOGGER.error(
+                "Cannot connect to eedomus API - please check your credentials and host"
+            )
+            raise EedomusConnectionTestError()
+
+    def _create_client(self, data: dict[str, Any]) -> EedomusClient:
+        """Create an API client from settings which are not saved yet."""
+        return EedomusClient(
+            session=async_get_clientsession(self.hass),
+            config_entry=ConfigEntry(
+                version=1,
+                domain=DOMAIN,
+                title=data[CONF_API_HOST],
+                data={
+                    "api_host": data[CONF_API_HOST],
+                    "api_user": data[CONF_API_USER],
+                    "api_secret": data[CONF_API_SECRET],
+                    # Optional history endpoint override (empty =
+                    # eedomus cloud); the E2E-sim strate's
+                    # simulated box fills it through this flow.
+                    CONF_HISTORY_API_HOST: data.get(CONF_HISTORY_API_HOST, ""),
+                    CONF_ENABLE_HISTORY: data.get(CONF_ENABLE_HISTORY, False),
+                    CONF_SCAN_INTERVAL: data.get(
+                        CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                    ),
+                    CONF_HTTP_REQUEST_TIMEOUT: data.get(
+                        CONF_HTTP_REQUEST_TIMEOUT, DEFAULT_HTTP_REQUEST_TIMEOUT
+                    ),
+                    CONF_ENABLE_API_EEDOMUS: data.get(
+                        CONF_ENABLE_API_EEDOMUS, DEFAULT_CONF_ENABLE_API_EEDOMUS
+                    ),
+                    CONF_ENABLE_API_PROXY: data.get(
+                        CONF_ENABLE_API_PROXY, DEFAULT_CONF_ENABLE_API_PROXY
+                    ),
+                    CONF_ENABLE_SET_VALUE_RETRY: data.get(
+                        CONF_ENABLE_SET_VALUE_RETRY, DEFAULT_ENABLE_SET_VALUE_RETRY
+                    ),
+                    CONF_API_PROXY_DISABLE_SECURITY: data.get(
+                        CONF_API_PROXY_DISABLE_SECURITY,
+                        DEFAULT_API_PROXY_DISABLE_SECURITY,
+                    ),
+                },
+                source="user",
+                unique_id=f"eedomus_{data[CONF_API_HOST]}",
+                discovery_keys=None,
+                minor_version=None,
+                options={
+                    CONF_PHP_FALLBACK_ENABLED: data.get(
+                        CONF_PHP_FALLBACK_ENABLED, DEFAULT_PHP_FALLBACK_ENABLED
+                    ),
+                    CONF_PHP_FALLBACK_SCRIPT_NAME: data.get(
+                        CONF_PHP_FALLBACK_SCRIPT_NAME,
+                        DEFAULT_PHP_FALLBACK_SCRIPT_NAME,
+                    ),
+                    CONF_PHP_FALLBACK_TIMEOUT: data.get(
+                        CONF_PHP_FALLBACK_TIMEOUT, DEFAULT_PHP_FALLBACK_TIMEOUT
+                    ),
+                },
+                subentries_data=None,
+            ),
+        )
+
+    async def async_step_reconfigure(self, user_input=None):
+        """Change the connection settings of an existing entry."""
+        entry = self._get_reconfigure_entry()
+        errors = {}
+        if user_input is not None:
+            # The frontend leaves the emptied fields out of the input
+            settings = {
+                CONF_HISTORY_API_HOST: "",
+                CONF_API_USER: "",
+                **user_input,
+                CONF_API_HOST: user_input[CONF_API_HOST].strip(),
+                # An empty secret keeps the current one
+                CONF_API_SECRET: user_input.get(CONF_API_SECRET)
+                or _get_config_value(entry, CONF_API_SECRET, ""),
+            }
+            errors = await self._async_check_settings(entry, settings)
+            if not errors:
+                return self._async_save_settings(
+                    entry, settings, reason="reconfigure_successful"
+                )
+
+        suggested = user_input or {
+            CONF_API_HOST: _get_config_value(entry, CONF_API_HOST, ""),
+            CONF_HISTORY_API_HOST: _get_config_value(entry, CONF_HISTORY_API_HOST, ""),
+            CONF_API_USER: _get_config_value(entry, CONF_API_USER, ""),
+            CONF_ENABLE_API_EEDOMUS: _get_config_value(
+                entry, CONF_ENABLE_API_EEDOMUS, DEFAULT_CONF_ENABLE_API_EEDOMUS
+            ),
+            CONF_ENABLE_API_PROXY: _get_config_value(
+                entry, CONF_ENABLE_API_PROXY, DEFAULT_CONF_ENABLE_API_PROXY
+            ),
+        }
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_RECONFIGURE_SCHEMA, suggested
+            ),
+            errors=errors,
+        )
+
+    async def async_step_reauth(self, entry_data):
+        """Ask for new credentials: the box rejected the current ones."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input=None):
+        """Handle the new credentials."""
+        entry = self._get_reauth_entry()
+        errors = {}
+        if user_input is not None:
+            errors = await self._async_check_settings(entry, user_input)
+            if not errors:
+                return self._async_save_settings(
+                    entry, user_input, reason="reauth_successful"
+                )
+
+        suggested = user_input or {
+            CONF_API_USER: _get_config_value(entry, CONF_API_USER, "")
+        }
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_REAUTH_SCHEMA, suggested
+            ),
+            errors=errors,
+        )
+
+    async def _async_check_settings(
+        self, entry: ConfigEntry, settings: dict[str, Any]
+    ) -> dict[str, str]:
+        """Check new settings of an existing entry; return the form errors."""
+        errors = {}
+        try:
+            client = await self._async_validate_connection(
+                {**entry.data, **entry.options, **settings}
+            )
+            if client is not None:
+                await self._async_check_same_box(entry, client)
+        except EedomusInvalidAuthError:
+            errors = {"base": "invalid_auth"}
+        except EedomusConnectionTestError:
+            errors = {"base": "cannot_connect"}
+        except EedomusValidationError as err:
+            _LOGGER.error("Validation error: %s", err)
+            errors = {err.error_field: err.error_key}
+        except Exception:  # pylint: disable=broad-except
+            _LOGGER.exception("Unexpected exception during validation")
+            errors = {"base": "unknown"}
+        return errors
+
+    async def _async_check_same_box(
+        self, entry: ConfigEntry, client: EedomusClient
+    ) -> None:
+        """Refuse a box which is not the one of the entry.
+
+        The eedomus API has no box identifier: a box none of whose peripherals
+        is known to the entry is another one.
+        """
+        known_ids = self._known_periph_ids(entry)
+        if not known_ids:
+            return
+        response = await client.get_periph_list()
+        self._check_response(response)
+        if known_ids.isdisjoint(
+            str(periph.get("periph_id")) for periph in response["body"]
+        ):
+            raise EedomusValidationError(
+                "None of the peripherals of this entry is on the box",
+                error_key="different_box",
+            )
+
+    def _known_periph_ids(self, entry: ConfigEntry) -> set[str]:
+        """Return the peripherals of an entry: last refresh and entities."""
+        entry_data = self.hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+        coordinator = entry_data.get(COORDINATOR)
+        known_ids = set(coordinator.data or {}) if coordinator else set()
+        # unique_id: <entry_id>_<periph_id>[suffix]
+        prefix = f"{entry.entry_id}_"
+        for entity in er.async_entries_for_config_entry(
+            er.async_get(self.hass), entry.entry_id
+        ):
+            if entity.unique_id.startswith(prefix):
+                known_ids.add(entity.unique_id[len(prefix) :].split("_")[0])
+        # Leave out what is not a peripheral (box diagnostic sensors...)
+        return {periph_id for periph_id in known_ids if periph_id.isdigit()}
+
+    @callback
+    def _async_save_settings(
+        self, entry: ConfigEntry, settings: dict[str, Any], reason: str
+    ):
+        """Save new settings into an existing entry and reload it once."""
+        changed = self.hass.config_entries.async_update_entry(
+            entry,
+            data={**entry.data, **settings},
+            # Options win over data: one left there would hide the new setting
+            options={k: v for k, v in entry.options.items() if k not in settings},
+        )
+        # The update listener already reloads a loaded entry that changes. It
+        # is not there when the setup failed, and not called when the same
+        # values are submitted again.
+        if not (changed and entry.update_listeners):
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_abort(reason=reason)
 
     async def async_step_uninstall(self, user_input=None):
         """Handle the uninstall step."""

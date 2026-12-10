@@ -133,10 +133,10 @@ def _vol_marker_args(source):
     return fields
 
 
-def _config_flow_schema_fields():
-    """The field ids of the module-level STEP_USER_DATA_SCHEMA."""
+def _config_flow_schema_fields(schema="STEP_USER_DATA_SCHEMA"):
+    """The field ids of a module-level schema of the config flow."""
     source = _source(CONFIG_FLOW_PATH)
-    start = source.index("STEP_USER_DATA_SCHEMA = vol.Schema(")
+    start = source.index(f"{schema} = vol.Schema(")
     end = source.index("\n)\n", start)
     return _vol_marker_args(source[start:end])
 
@@ -362,6 +362,10 @@ class TestFlowStepsPresent:
     REQUIRED_KEYS = [
         "config.step.user.title",
         "config.step.user.description",
+        "config.step.reconfigure.title",
+        "config.step.reconfigure.description",
+        "config.step.reauth_confirm.title",
+        "config.step.reauth_confirm.description",
         "options.step.yaml_editor.description",
         "options.step.init.title",
         "options.step.init.description",
@@ -448,13 +452,47 @@ class TestConfigFlowSection:
       fails here;
     - every error key the flow can set (errors = {"base": ...} or a
       keyed EedomusValidationError) exists in config.error on the
-      three trees: the form never renders a raw voluptuous message.
+      three trees: the form never renders a raw voluptuous message;
+    - same for STEP_RECONFIGURE_SCHEMA and STEP_REAUTH_SCHEMA with their
+      steps, and for the abort reasons with config.abort.
     """
 
     BASE_ERROR_RE = re.compile(
         r'errors\s*=\s*\{\s*["\']base["\']\s*:\s*["\']([a-z_]+)["\']\s*\}'
     )
     ERROR_KEY_RE = re.compile(r'error_key=["\']([a-z_]+)["\']')
+    ABORT_REASON_RE = re.compile(r'\breason=["\']([a-z_]+)["\']')
+
+    @pytest.mark.parametrize(
+        "step, schema",
+        [
+            ("reconfigure", "STEP_RECONFIGURE_SCHEMA"),
+            ("reauth_confirm", "STEP_REAUTH_SCHEMA"),
+        ],
+    )
+    def test_existing_entry_step_fields_match_data_labels(self, step, schema):
+        source = _source(CONFIG_FLOW_PATH)
+        assert f"async def async_step_{step}(" in source
+        fields = _config_flow_schema_fields(schema)
+        assert fields and len(fields) == len(set(fields)), fields
+        for label, tree in _trees():
+            section = tree["config"]["step"][step]
+            assert set(section["data"]) == set(fields), (
+                f"{label}: config.step.{step}.data diverges from {schema}: "
+                f"{sorted(set(section['data']) ^ set(fields))}"
+            )
+            assert set(section.get("data_description") or {}) <= set(
+                fields
+            ), f"{label}: config.step.{step} describes an unknown field"
+
+    def test_abort_reasons_set_by_the_flow_exist(self):
+        reasons = set(self.ABORT_REASON_RE.findall(_source(CONFIG_FLOW_PATH)))
+        assert reasons, "no abort reason found in the config_flow.py source"
+        for label, tree in _trees():
+            missing = sorted(reasons - set(tree["config"]["abort"]))
+            assert (
+                not missing
+            ), f"abort reasons missing from config.abort of {label}: {missing}"
 
     def test_step_user_fields_match_data_labels(self):
         fields = _config_flow_schema_fields()

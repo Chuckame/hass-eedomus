@@ -3,13 +3,8 @@ import json
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 
-from .const import (
-    CONF_API_HOST,
-    CONF_API_PROXY_DISABLE_SECURITY,
-    COORDINATOR,
-    DOMAIN,
-    PLATFORMS,
-)
+from .const import CONF_ENABLE_API_PROXY, DEFAULT_CONF_ENABLE_API_PROXY
+from .http_access import find_calling_entry, is_security_disabled
 from .log import get_logger
 
 _LOGGER = get_logger(__name__)
@@ -20,29 +15,24 @@ class EedomusApiProxyView(HomeAssistantView):
     url = "/api/eedomus/apiproxy/{path:.+}"
     name = "api:eedomus:apiproxy"
 
-    def __init__(
-        self, entry_id: str, allowed_ips: list = None, disable_security: bool = False
-    ):
-        self.entry_id = entry_id
-        self.allowed_ips = allowed_ips or []
-        self.disable_security = disable_security
-
     async def post(self, request, path: str):  # Add the path parameter here
         client_ip = request.remote
+        hass = request.app["hass"]
         _LOGGER.debug(f"Request from {client_ip}")
 
-        # IP check (unless security is disabled for debugging)
-        if not self.disable_security and client_ip not in self.allowed_ips:
+        config_entry = find_calling_entry(
+            hass, client_ip, CONF_ENABLE_API_PROXY, DEFAULT_CONF_ENABLE_API_PROXY
+        )
+        if config_entry is None:
             _LOGGER.warning(f"Unauthorized IP: {client_ip}")
             return web.Response(text="Unauthorized", status=403)
 
         # Log warning if security is disabled
-        if self.disable_security:
+        if is_security_disabled(config_entry):
             _LOGGER.warning(
                 f"SECURITY WARNING: IP validation disabled for debugging. Request from {client_ip}"
             )
 
-        hass = request.app["hass"]
         try:
             # 1. Parse JSON
             data = await request.json()

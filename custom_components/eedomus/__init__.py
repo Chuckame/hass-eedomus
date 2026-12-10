@@ -8,6 +8,7 @@ import os
 from datetime import timedelta
 
 import aiohttp
+from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import aiohttp_client
@@ -162,6 +163,18 @@ async def _async_setup_domain_services(hass: HomeAssistant) -> None:
 
 
 # ---------------------------------------------------
+
+
+def _register_view_once(hass: HomeAssistant, view: HomeAssistantView) -> None:
+    """Register an HTTP view, once per Home Assistant run.
+
+    A registered view can neither be replaced nor removed: the first one
+    serves every config entry until Home Assistant restarts.
+    """
+    registered = hass.data.setdefault(f"{DOMAIN}_views", set())
+    if view.name not in registered:
+        hass.http.register_view(view)
+        registered.add(view.name)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -584,37 +597,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         CONF_ENABLE_WEBHOOK, entry.data.get(CONF_ENABLE_WEBHOOK, DEFAULT_ENABLE_WEBHOOK)
     )
 
-    # Define allowed_ips for webhook
-    allowed_ips = [entry.data.get(CONF_API_HOST)]
-
     # Setup webhook if enabled
     if webhook_enabled:
         _LOGGER.info("Webhook mode enabled - setting up webhook endpoints")
-        # Register webhook handler
-        hass.http.register_view(
-            EedomusWebhookView(
-                entry.entry_id,
-                allowed_ips=[entry.data.get(CONF_API_HOST)],
-                disable_security=disable_security,
-            )
-        )
+        _register_view_once(hass, EedomusWebhookView())
     else:
         _LOGGER.info("Webhook mode disabled")
 
     if api_proxy_enabled:
         _LOGGER.info("API Proxy mode enabled - setting up webhook endpoints")
-        hass.http.register_view(
-            EedomusApiProxyView(
-                entry.entry_id,
-                allowed_ips=[entry.data.get(CONF_API_HOST)],
-                disable_security=disable_security,
-            )
-        )
+        _register_view_once(hass, EedomusApiProxyView())
     else:
         _LOGGER.info("Api Proxy mode disabled")
 
-    # Forward setup to platforms
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Forward setup to platforms. Push-only mode has no coordinator, hence no
+    # entity: those of the pull mode wait in the entity registry.
+    if coordinator:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Note: Configuration manager has been removed - using YAML-based configuration only
     _LOGGER.info("Eedomus integration initialized successfully")
@@ -720,13 +719,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     This function cleans up the integration by unloading platforms and removing
     the entry data from the Home Assistant data store.
     """
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+    entry_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    coordinator = entry_data.get(COORDINATOR) if isinstance(entry_data, dict) else None
+    # Without a coordinator (push-only mode), no platform was set up
+    unload_ok = coordinator is None or await hass.config_entries.async_unload_platforms(
+        entry, PLATFORMS
+    )
+    if unload_ok:
         # AD-2 (story 1.4): unload = await + flush - the background
         # drain worker stops and the persisted progress is flushed.
-        entry_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-        coordinator = (
-            entry_data.get(COORDINATOR) if isinstance(entry_data, dict) else None
-        )
         if coordinator is not None and hasattr(coordinator, "async_shutdown_backfill"):
             try:
                 await coordinator.async_shutdown_backfill()

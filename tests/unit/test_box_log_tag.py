@@ -280,10 +280,18 @@ async def test_domain_service_two_boxes_distinguished_by_tag(caplog):
 
 def _make_webhook_hass(entry_id: str = "entry-1", title: str = "Salon"):
     """Build the hass side a webhook request resolves against."""
+    from homeassistant.config_entries import ConfigEntryState
+
     from custom_components.eedomus.const import COORDINATOR, DOMAIN
 
     hass = MagicMock()
-    entry = SimpleNamespace(entry_id=entry_id, title=title, data={})
+    entry = SimpleNamespace(
+        entry_id=entry_id,
+        title=title,
+        data={"api_host": "1.2.3.4"},
+        options={},
+        state=ConfigEntryState.LOADED,
+    )
     hass.config_entries.async_entries.return_value = [entry]
     hass.config_entries.async_reload = AsyncMock()
 
@@ -310,17 +318,19 @@ def _make_webhook_request(hass, payload, remote: str = "1.2.3.4"):
 
 
 @pytest.mark.asyncio
-async def test_webhook_unauthorized_ip_returns_403_tagged(caplog):
-    """A request from an IP outside the allowlist gets a 403, tagged."""
+async def test_webhook_unauthorized_ip_returns_403(caplog):
+    """A request from no known box gets a 403; there is no box to tag."""
     from custom_components.eedomus.webhook import EedomusWebhookView
 
-    view = EedomusWebhookView("entry-1", allowed_ips=["9.9.9.9"])
-    request = _make_webhook_request(_make_webhook_hass(), {"action": "refresh"})
+    view = EedomusWebhookView()
+    request = _make_webhook_request(
+        _make_webhook_hass(), {"action": "refresh"}, remote="192.0.2.99"
+    )
     caplog.set_level(logging.WARNING, logger="custom_components.eedomus.webhook")
     response = await view.post(request)
     assert response.status == 403
     assert response.text == "Unauthorized"
-    assert "Unauthorized IP: 1.2.3.4 [box: Salon]" in caplog.text
+    assert "Unauthorized IP: 192.0.2.99" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -328,7 +338,7 @@ async def test_webhook_unrecognized_action_returns_400(caplog):
     """An unknown action gets a clean 400, not a coordinator crash."""
     from custom_components.eedomus.webhook import EedomusWebhookView
 
-    view = EedomusWebhookView("entry-1", allowed_ips=["1.2.3.4"])
+    view = EedomusWebhookView()
     request = _make_webhook_request(_make_webhook_hass(), {"action": "bogus"})
     response = await view.post(request)
     assert response.status == 400
@@ -340,7 +350,7 @@ async def test_webhook_non_dict_body_returns_400(caplog):
     """A JSON body that is not an object gets a clean 400, not a 500."""
     from custom_components.eedomus.webhook import EedomusWebhookView
 
-    view = EedomusWebhookView("entry-1", allowed_ips=["1.2.3.4"])
+    view = EedomusWebhookView()
     for payload in ([1, 2], "refresh", 42):
         request = _make_webhook_request(_make_webhook_hass(), payload)
         response = await view.post(request)
@@ -353,7 +363,7 @@ async def test_webhook_refresh_returns_ok_tagged(caplog):
     """The refresh action drives the coordinator and logs its tag."""
     from custom_components.eedomus.webhook import EedomusWebhookView
 
-    view = EedomusWebhookView("entry-1", allowed_ips=["1.2.3.4"])
+    view = EedomusWebhookView()
     hass = _make_webhook_hass()
     request = _make_webhook_request(hass, {"action": "refresh"})
     caplog.set_level(logging.INFO, logger="custom_components.eedomus.coordinator")
@@ -368,7 +378,7 @@ async def test_webhook_reload_returns_ok_tagged(caplog):
     """The reload action reloads the entry and logs its tag."""
     from custom_components.eedomus.webhook import EedomusWebhookView
 
-    view = EedomusWebhookView("entry-1", allowed_ips=["1.2.3.4"])
+    view = EedomusWebhookView()
     hass = _make_webhook_hass()
     request = _make_webhook_request(hass, {"action": "reload"})
     caplog.set_level(logging.INFO, logger="custom_components.eedomus.webhook")
