@@ -60,8 +60,8 @@ async def async_setup_entry(
             for child in children:
                 child_id = child["periph_id"]
                 if (
-                    child_id not in coordinator.data
-                    or "ha_entity" not in coordinator.data[child_id]
+                    child_id in coordinator.data
+                    and "ha_entity" not in coordinator.data[child_id]
                 ):
                     eedomus_mapping = None
 

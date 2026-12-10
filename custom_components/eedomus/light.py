@@ -49,7 +49,8 @@ async def async_setup_entry(
             ha_entity = coordinator.data[periph_id]["ha_entity"]
 
         parent_id = periph.get("parent_periph_id", None)
-        if parent_id and coordinator.data[parent_id]["ha_entity"] == "light":
+        parent_data = coordinator.data.get(parent_id) or {}
+        if parent_data.get("ha_entity") == "light":
             # children are managed by the parent... is this a good idea?
             eedomus_mapping = None
             if periph.get("usage_id") == "1":
@@ -85,7 +86,7 @@ async def async_setup_entry(
             "Go for a light !!! %s (%s) mapping=%s", periph["name"], periph_id, periph
         )
         if "light" in coordinator.data[periph_id].get("ha_entity", None):
-            if "rgbw" in coordinator.data[periph_id].get("ha_subtype", None):
+            if "rgbw" in (coordinator.data[periph_id].get("ha_subtype") or ""):
                 # Check whether the peripheral has enough children to be RGBW
                 children = parent_to_children.get(periph_id, [])
                 if len(children) >= 4:
@@ -113,7 +114,7 @@ async def async_setup_entry(
                     "Create a light entity %s (%s) mapping=%s",
                     periph["name"],
                     periph_id,
-                    eedomus_mapping,
+                    coordinator.data[periph_id],
                 )
                 entities.append(EedomusLight(coordinator, periph_id))
 

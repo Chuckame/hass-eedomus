@@ -30,6 +30,9 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
   timeout, proxy mode... The displayed defaults are the runtime ones:
   HTTP timeout 10 s (was 30), 1 peripheral per history scan (was 5),
   history off (was on)
+- Lights no longer all disappear when no peripheral has a light as its
+  parent, and a peripheral whose parent is missing from the box or has no
+  mapping no longer breaks the light, switch and cover platforms
 
 ## 0.15.0 (unstable - in development)
 
