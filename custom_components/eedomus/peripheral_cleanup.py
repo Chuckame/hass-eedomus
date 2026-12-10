@@ -32,7 +32,7 @@ class CleanupDecision(NamedTuple):
 
 
 def listed_periph_ids(response: Any) -> frozenset[str] | None:
-    """Return the ids of a periph.list response, None if it is not reliable.
+    """Return the ids of an API response, None if it is not reliable.
 
     A failed call, a malformed body or an empty list says nothing about which
     peripherals exist.
@@ -45,6 +45,23 @@ def listed_periph_ids(response: Any) -> frozenset[str] | None:
     if not all(isinstance(item, dict) and item.get("periph_id") for item in body):
         return None
     return frozenset(str(item["periph_id"]) for item in body)
+
+
+def present_periph_ids(
+    periph_list: Any, caract: Any, value_list: Any
+) -> frozenset[str] | None:
+    """Return the ids of the peripherals on the box, None if it is not certain.
+
+    Every peripheral of these answers becomes an entity, so being in any of
+    them is enough. Without both periph.list and periph.caract, a peripheral
+    could look deleted while it is only absent from the one that is left. The
+    list of values only adds to them: a box may have nothing to put in it.
+    """
+    listed = listed_periph_ids(periph_list)
+    described = listed_periph_ids(caract)
+    if listed is None or described is None:
+        return None
+    return listed | described | (listed_periph_ids(value_list) or frozenset())
 
 
 def decide_cleanup(
@@ -85,7 +102,7 @@ def _get_coordinator(hass, entry):
 
 
 async def async_auto_cleanup(hass, entry, coordinator) -> None:
-    """Remove the peripherals missing from the periph.list just fetched.
+    """Remove the peripherals missing from the answers of the box just fetched.
 
     Never raises: a cleanup that fails must break neither the setup nor the
     refresh it is part of.

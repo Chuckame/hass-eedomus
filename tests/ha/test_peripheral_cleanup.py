@@ -485,6 +485,30 @@ class TestGuards:
         await full_refresh()
         assert _periphs(hass, init_integration) == ALL - {BATTERY_ID}
 
+    async def test_not_in_the_list_but_elsewhere(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+        full_refresh,
+    ) -> None:
+        """A peripheral that another call returns still exists."""
+        box.unlisted.add(RELAY_ID)
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL
+        await _reload(hass, init_integration)
+        assert _periphs(hass, init_integration) == ALL
+
+        # Without that other call, there is no telling
+        box.fail("http_error", "periph.caract")
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL
+
+        box.recover()
+        box.remove(RELAY_ID)
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL - {RELAY_ID}
+
     async def test_box_unreachable(
         self,
         hass: HomeAssistant,

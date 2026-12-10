@@ -375,7 +375,11 @@ class TestRegistry:
         entity_id = entity_registry.async_get_entity_id("switch", DOMAIN, unique_id)
         assert entity_registry.async_get(entity_id).name == "Right"
 
-    @pytest.mark.parametrize("entry_options", [{"relays_as_switch": True}])
+    @pytest.mark.parametrize(
+        "entry_options",
+        # The automatic cleanup removes it: not what is tested here
+        [{"relays_as_switch": True, "auto_cleanup": False}],
+    )
     async def test_missing_peripheral(
         self,
         hass: HomeAssistant,

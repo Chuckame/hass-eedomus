@@ -290,6 +290,7 @@ The integration uses the metadata the box returns:
 - **Battery**: one sensor per device, even if the module has several channels.
 
 Z-Wave modules are named by a table derived from the device database of [Z-Wave JS](https://github.com/zwave-js/zwave-js), Copyright (c) 2018-2024 AlCalzone, [MIT license](custom_components/eedomus/zwave_models.LICENSE). `scripts/zwave/generate_zwave_models.py` updates it.
+
 ### Deleted peripherals
 
 The box is the source of truth: a peripheral deleted on the box is removed from Home Assistant (entities, device, history import state) at the next full refresh, or at startup. Nothing is ever deleted on the box. Each removal is logged (`custom_components.eedomus.peripheral_cleanup`, level `info`). A peripheral that comes back on the box is created again when the integration is reloaded.

@@ -32,7 +32,7 @@ from .eedomus_client import is_auth_error
 from .entity import _get_config_value, get_entry_prefix, map_device_to_ha_entity
 from .light_or_switch import apply_light_or_switch
 from .log import box_log_context, get_logger, resolve_box_tag
-from .peripheral_cleanup import async_auto_cleanup, listed_periph_ids
+from .peripheral_cleanup import async_auto_cleanup, present_periph_ids
 
 _LOGGER = get_logger(__name__)
 
@@ -129,9 +129,9 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         self._scan_interval = scan_interval
 
         # Cleanup of the peripherals deleted on the box (peripheral_cleanup.py)
-        # ids of the latest periph.list, None if that call was not usable
+        # ids the box just reported, None if its answers were not usable
         self.fetched_periph_ids: frozenset[str] | None = None
-        # ids of the latest usable periph.list, None if there was none
+        # ids of the latest usable answers, None if there was none
         self.box_periph_ids: frozenset[str] | None = None
         # missing peripherals already reported as too many to be removed
         self.refused_cleanup: frozenset[str] = frozenset()
@@ -817,10 +817,6 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # Track timing and data size for each endpoint
         start_time = datetime.now()
         peripherals_response = await self.client.get_periph_list()
-        # Noted here, because a failed call ends up as an empty list below
-        self.fetched_periph_ids = listed_periph_ids(peripherals_response)
-        if self.fetched_periph_ids is not None:
-            self.box_periph_ids = self.fetched_periph_ids
         self._endpoint_timings["get_periph_list"] = (
             datetime.now() - start_time
         ).total_seconds()
@@ -889,6 +885,14 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 peripherals_value_list_response,
             )
             raise UpdateFailed(f"API request failed: {error}")
+        # Noted here, because a failed call ends up as an empty list below
+        self.fetched_periph_ids = present_periph_ids(
+            peripherals_response,
+            peripherals_caract_response,
+            peripherals_value_list_response,
+        )
+        if self.fetched_periph_ids is not None:
+            self.box_periph_ids = self.fetched_periph_ids
         peripherals = peripherals_response.get("body", [])
         peripherals_value_list = peripherals_value_list_response.get("body", [])
         peripherals_caract = peripherals_caract_response.get("body", [])

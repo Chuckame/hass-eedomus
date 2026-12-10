@@ -123,6 +123,7 @@ L'intégration exploite les métadonnées renvoyées par la box :
 - **Batterie** : un seul capteur par appareil, même si le module a plusieurs canaux.
 
 Les modules Z-Wave sont nommés grâce à une table dérivée de la base d'appareils de [Z-Wave JS](https://github.com/zwave-js/zwave-js), Copyright (c) 2018-2024 AlCalzone, [licence MIT](custom_components/eedomus/zwave_models.LICENSE). `scripts/zwave/generate_zwave_models.py` la met à jour.
+
 ### Périphériques supprimés
 
 La box fait foi : un périphérique supprimé sur la box est retiré de Home Assistant (entités, appareil, état de l'import d'historique) au rafraîchissement complet suivant, ou au démarrage. Rien n'est jamais supprimé sur la box. Chaque retrait est journalisé (`custom_components.eedomus.peripheral_cleanup`, niveau `info`). Un périphérique qui réapparaît sur la box est recréé au rechargement de l'intégration.
