@@ -323,14 +323,24 @@ def test_device_classes_accept_their_units() -> None:
 
 
 @pytest.mark.parametrize(
-    ("batteries", "kept", "level"),
+    ("batteries", "kept", "level", "silent"),
     [
-        (("90", "80", "70"), SENSOR_PARENT_ID, "90"),
-        (("0", "80", "70"), SENSOR_PARENT_ID, "0"),
-        (("", "80", "70"), SENSOR_CHILD_1_ID, "80"),
+        (("90", "80", "70"), SENSOR_PARENT_ID, "90", set()),
+        (("0", "80", "70"), SENSOR_PARENT_ID, "0", set()),
+        (("", "80", "70"), SENSOR_CHILD_1_ID, "80", {SENSOR_PARENT_ID}),
         # Not levels
-        ((" ", "255", "70"), SENSOR_CHILD_2_ID, "70"),
-        (("low", "", "70"), SENSOR_CHILD_2_ID, "70"),
+        (
+            (" ", "255", "70"),
+            SENSOR_CHILD_2_ID,
+            "70",
+            {SENSOR_PARENT_ID, SENSOR_CHILD_1_ID},
+        ),
+        (
+            ("low", "", "70"),
+            SENSOR_CHILD_2_ID,
+            "70",
+            {SENSOR_PARENT_ID, SENSOR_CHILD_1_ID},
+        ),
     ],
 )
 async def test_one_battery_per_device(
@@ -340,20 +350,50 @@ async def test_one_battery_per_device(
     batteries: tuple[str, str, str],
     kept: str,
     level: str,
+    silent: set[str],
 ) -> None:
-    """A device has one battery sensor; those it had in excess are removed."""
+    """A device has one battery sensor; those it had in excess are removed.
+
+    Except those without a level, which may well have one again later.
+    """
     _add_multi_sensor(box, *batteries)
     for periph_id in (SENSOR_PARENT_ID, SENSOR_CHILD_1_ID, SENSOR_CHILD_2_ID):
         _register_battery(hass, config_entry, periph_id)
     await _setup(hass, config_entry)
 
-    assert _battery_ids(hass, config_entry) == {kept, BATTERY_ID}
+    assert _battery_ids(hass, config_entry) == {kept, BATTERY_ID} | silent
     assert _state(hass, config_entry, f"{kept}_battery").state == level
     entity = er.async_get(hass).async_get(
         _state(hass, config_entry, f"{kept}_battery").entity_id
     )
     device = _device(hass, config_entry, SENSOR_PARENT_ID)
     assert entity.device_id == device.id
+
+
+async def test_parent_silent_during_a_setup(
+    hass: HomeAssistant, box: FakeEedomusBox, config_entry: MockConfigEntry
+) -> None:
+    """A parent without a level at startup keeps its battery sensor."""
+    _add_multi_sensor(box, "90", "80", "70")
+    await _setup(hass, config_entry)
+    entity_id = _state(hass, config_entry, f"{SENSOR_PARENT_ID}_battery").entity_id
+    er.async_get(hass).async_update_entity(entity_id, name="Mine")
+
+    box.update(SENSOR_PARENT_ID, battery="")
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert _battery_ids(hass, config_entry) == {
+        SENSOR_PARENT_ID,
+        SENSOR_CHILD_1_ID,
+        BATTERY_ID,
+    }
+
+    box.update(SENSOR_PARENT_ID, battery="90")
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert _battery_ids(hass, config_entry) == {SENSOR_PARENT_ID, BATTERY_ID}
+    assert er.async_get(hass).async_get(entity_id).name == "Mine"
+    assert hass.states.get(entity_id).state == "90"
 
 
 async def test_battery_sensors_are_kept_without_a_replacement(
