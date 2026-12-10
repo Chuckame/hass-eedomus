@@ -16,6 +16,7 @@ from .entity_ids import PeriphEntityIdMixin
 from .log import get_logger
 from .mapping_registry import print_mapping_summary, register_device_mapping
 from .mapping_rules import evaluate_conditions
+from .module_models import identify_module
 
 # Logger first: the manifest-read except below logs through it —
 # assigning it after the try raised NameError exactly when the
@@ -188,6 +189,20 @@ def get_entry_prefix(coordinator) -> str:
     return get_coordinator_entry_id(coordinator) or "unknown_entry"
 
 
+def periph_id_sort_key(periph_id: str) -> tuple[int, str]:
+    """Sort peripheral ids in numeric order."""
+    return len(periph_id), periph_id
+
+
+def device_periph_id(data: dict, periph_id: str) -> str:
+    """Return the id of the peripheral whose device a peripheral belongs to.
+
+    A child belongs to the device of its parent, if the box reports the latter.
+    """
+    parent_id = (data.get(periph_id) or {}).get("parent_periph_id")
+    return parent_id if parent_id and parent_id in data else periph_id
+
+
 class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
     """Base class for eedomus entities.
 
@@ -304,48 +319,28 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
         Handles parent-child relationships and provides proper device hierarchy information.
         """
         entry_prefix = get_entry_prefix(self.coordinator)
-        periph_data = self._get_periph_data(self._periph_id)
-        if not periph_data:
+        data = getattr(self.coordinator, "data", None) or {}
+        # A child shares the device of its parent
+        device_id = device_periph_id(data, self._periph_id)
+        device_data = data.get(device_id)
+        if not device_data:
             return DeviceInfo(
-                identifiers={(DOMAIN, f"{entry_prefix}_{self._periph_id}")},
-                name=f"Unknown Device ({self._periph_id})",
-                manufacturer="Eedomus",
+                identifiers={(DOMAIN, f"{entry_prefix}_{device_id}")},
+                name=f"Unknown Device ({device_id})",
             )
 
-        device_name = periph_data.get("name", f"Unknown Device ({self._periph_id})")
-        parent_id = periph_data.get("parent_periph_id")
-
-        # If this device has a parent, use the parent's info
-        if (
-            parent_id
-            and hasattr(self.coordinator, "data")
-            and parent_id in self.coordinator.data
-        ):
-            parent_data = self.coordinator.data[parent_id]
-            parent_name = parent_data.get("name", f"Unknown Parent ({parent_id})")
-
-            # Add via_device_id if box device ID is available
-            device_info_kwargs = {
-                "identifiers": {(DOMAIN, f"{entry_prefix}_{parent_id}")},
-                "name": parent_name,
-                "manufacturer": "Eedomus",
-                "model": parent_data.get("usage_name", "Unknown"),
-            }
-            if (
-                hasattr(self.coordinator, "box_device_id")
-                and self.coordinator.box_device_id
-            ):
-                device_info_kwargs["via_device_id"] = self.coordinator.box_device_id
-
-            return DeviceInfo(**device_info_kwargs)
-
-        # Otherwise, use this device's info
+        manufacturer, model = self._identify_module(data, device_id)
         device_info_kwargs = {
-            "identifiers": {(DOMAIN, f"{entry_prefix}_{self._periph_id}")},
-            "name": device_name,
-            "manufacturer": "Eedomus",
-            "model": periph_data.get("usage_name", "Unknown"),
+            "identifiers": {(DOMAIN, f"{entry_prefix}_{device_id}")},
+            "name": device_data.get("name", f"Unknown Device ({device_id})"),
+            # None clears the values given by the former releases
+            "manufacturer": manufacturer,
+            "model": model,
         }
+        # Home Assistant only uses the area to create the device
+        if room_name := str(device_data.get("room_name") or "").strip():
+            device_info_kwargs["suggested_area"] = room_name
+        # Add via_device_id if box device ID is available
         if (
             hasattr(self.coordinator, "box_device_id")
             and self.coordinator.box_device_id
@@ -353,6 +348,25 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
             device_info_kwargs["via_device_id"] = self.coordinator.box_device_id
 
         return DeviceInfo(**device_info_kwargs)
+
+    @staticmethod
+    def _identify_module(data: dict, device_id: str) -> tuple[str | None, str | None]:
+        """Return the manufacturer and the model of a device.
+
+        The identifiers of the module are those of the peripheral of the
+        device, or else of the first of its children that has some.
+        """
+        if module := identify_module(data[device_id]):
+            return module
+        children = (
+            periph_id
+            for periph_id, periph in data.items()
+            if periph.get("parent_periph_id") == device_id
+        )
+        for child_id in sorted(children, key=periph_id_sort_key):
+            if module := identify_module(data[child_id]):
+                return module
+        return None, None
 
     async def async_update(self):
         """Update the entity state.
