@@ -187,7 +187,8 @@ def _battery_peripherals(peripherals: dict) -> dict[str, list[str]]:
 
     The channels of a battery-powered module all report the same battery: the
     level of the parent is used, or else the one of the first child that has
-    one. Returns, for each chosen peripheral, the others of its device.
+    one. Returns, for each chosen peripheral, the others of its device that
+    report a level too: one that has gone silent may well be back later.
     """
     devices = {}
     for periph_id in sorted(peripherals, key=periph_id_sort_key):
@@ -196,12 +197,13 @@ def _battery_peripherals(peripherals: dict) -> dict[str, list[str]]:
     chosen = {}
     for device_id, periph_ids in devices.items():
         periph_ids.sort(key=lambda periph_id: periph_id != device_id)
-        for periph_id in periph_ids:
-            if _battery_level(peripherals[periph_id]) is not None:
-                chosen[periph_id] = [
-                    other for other in periph_ids if other != periph_id
-                ]
-                break
+        with_level = [
+            periph_id
+            for periph_id in periph_ids
+            if _battery_level(peripherals[periph_id]) is not None
+        ]
+        if with_level:
+            chosen[with_level[0]] = with_level[1:]
     return chosen
 
 
