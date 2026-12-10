@@ -23,11 +23,18 @@
 
 ## Installation
 
+### Prérequis
+
+- Home Assistant **2026.9.0** ou plus récent (minimum vérifié par HACS)
+- Une box eedomus joignable depuis Home Assistant
+
 ### Via HACS (recommandé)
 
 1. Installez [HACS](https://hacs.xyz/docs/setup/download) si nécessaire, redémarrez Home Assistant
 2. Dans HACS, ajoutez un dépôt personnalisé : `https://github.com/Dan4Jer/hass-eedomus`
 3. Recherchez "Eedomus" dans **HACS** > **Intégrations**, installez, redémarrez Home Assistant
+
+Pour installer depuis un fork, utilisez l'URL du fork à l'étape 2. Ne gardez qu'un seul dépôt Eedomus dans HACS : ils s'installent tous dans `custom_components/eedomus/`.
 
 ### Manuel
 
