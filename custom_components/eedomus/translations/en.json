@@ -155,7 +155,11 @@
           "php_fallback_enabled": "Enable PHP fallback for rejected values",
           "php_fallback_script_name": "PHP fallback script name",
           "php_fallback_timeout": "PHP fallback timeout (seconds)",
-          "http_request_timeout": "HTTP request timeout (seconds)"
+          "http_request_timeout": "HTTP request timeout (seconds)",
+          "rename_entity_ids": "Rename existing entity IDs to eedomus_[API code]"
+        },
+        "data_description": {
+          "rename_entity_ids": "One-time action, run when you submit the form. The entities of this box get an ID based on their eedomus API code, which does not depend on the name of the peripheral. History and statistics are kept. Warning: automations, scripts and dashboards that use the old entity IDs are not rewritten, you have to update them yourself."
         }
       }
     },

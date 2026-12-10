@@ -30,6 +30,8 @@ RUNTIME_DEFAULTS = {
     "php_fallback_timeout": 5,
     "http_request_timeout": 10,
 }
+# The form also has an action: always unticked, never stored
+FORM_DEFAULTS = RUNTIME_DEFAULTS | {"rename_entity_ids": False}
 # Values a user may have picked in the config flow: all non-default
 CONFIG_FLOW_VALUES = {
     "enable_api_proxy": True,
@@ -127,7 +129,7 @@ class TestOptionsDefaults:
     ) -> None:
         """Without any stored value, the form shows the runtime defaults."""
         form = await _open_options(hass, config_entry)
-        assert form["data_schema"]({}) == RUNTIME_DEFAULTS
+        assert form["data_schema"]({}) == FORM_DEFAULTS
 
     async def test_config_flow_values(
         self, hass: HomeAssistant, config_entry: MockConfigEntry
@@ -137,7 +139,7 @@ class TestOptionsDefaults:
             config_entry, data={**config_entry.data, **CONFIG_FLOW_VALUES}
         )
         form = await _open_options(hass, config_entry)
-        assert form["data_schema"]({}) == RUNTIME_DEFAULTS | CONFIG_FLOW_VALUES
+        assert form["data_schema"]({}) == FORM_DEFAULTS | CONFIG_FLOW_VALUES
 
     async def test_options_win_over_data(
         self, hass: HomeAssistant, config_entry: MockConfigEntry
