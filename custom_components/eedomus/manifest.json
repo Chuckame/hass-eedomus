@@ -5,11 +5,7 @@
     "documentation": "https://github.com/Dan4Jer/hass-eedomus/blob/main/docs/OPTIONS_DOCUMENTATION.md",
     "issue_tracker": "https://github.com/Dan4Jer/hass-eedomus/issues",
     "category": "Hub",
-    "requirements": [
-        "aiohttp>=3.13.5",
-        "requests>=2.34.2",
-        "yarl>=1.23.0"
-    ],
+    "requirements": [],
     "codeowners": [
         "@Dan4Jer"
     ],
