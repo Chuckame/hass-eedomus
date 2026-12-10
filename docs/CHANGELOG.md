@@ -33,6 +33,9 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 - Lights no longer all disappear when no peripheral has a light as its
   parent, and a peripheral whose parent is missing from the box or has no
   mapping no longer breaks the light, switch and cover platforms
+- New test suite running the integration inside the real Home Assistant
+  (`tests/ha/`, `requirements-test-ha.txt`), with a fictitious eedomus
+  box, wired into CI
 
 ## 0.15.0 (unstable - in development)
 

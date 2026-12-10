@@ -26,6 +26,7 @@ Thanks for your interest. Issues and PRs are welcome — write them in **English
 
 ```bash
 python3 -m pytest tests/unit/ -q
+uv run --no-project --python 3.14 --with-requirements requirements-test-ha.txt -- python -m pytest tests/ha/ -q   # real Home Assistant, own environment
 node tests/js/test-coherence.js   # + the other harnesses in tests/js/
 bash scripts/hooks/pre-push
 ```

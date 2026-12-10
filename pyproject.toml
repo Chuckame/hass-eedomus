@@ -42,7 +42,9 @@ ensure_newline_before_comments = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-v --tb=short"
+# tests/ha/ needs the real Home Assistant, which the stubs of tests/unit/
+# would shadow: it runs on its own, with tests/ha/pytest.ini.
+addopts = "-v --tb=short --ignore=tests/ha"
 markers = [
     "e2e: end-to-end tests against the live Home Assistant instance (deselect with '-m \"not e2e\"')",
     "e2e_sim: end-to-end simulator strate - boots the local API simulator on the Pi, drives the real config flow (deselect with '-m \"not e2e_sim\"')",
