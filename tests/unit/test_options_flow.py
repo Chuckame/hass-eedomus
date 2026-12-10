@@ -103,6 +103,29 @@ class TestAsyncStepInitSubmit:
         assert data["scan_interval"] == 600
         assert data["history"] is False
 
+    @pytest.mark.asyncio
+    async def test_submit_preserves_unknown_options(self):
+        """Options the form does not manage survive a save."""
+        flow = make_flow(options={"history_retry_delay_hours": 6, "other": ["kept"]})
+        mock = capture_create_entry(flow)
+
+        await flow.async_step_init(user_input={"scan_interval": 600})
+
+        data = mock.call_args.kwargs["data"]
+        assert data["history_retry_delay_hours"] == 6
+        assert data["other"] == ["kept"]
+
+    @pytest.mark.asyncio
+    async def test_submit_does_not_change_the_stored_options(self):
+        """The options mapping of the entry is never edited in place."""
+        options = {"scan_interval": 300}
+        flow = make_flow(options=options)
+        capture_create_entry(flow)
+
+        await flow.async_step_init(user_input={"scan_interval": 600})
+
+        assert options == {"scan_interval": 300}
+
 
 class TestAsyncStepInitForm:
     @pytest.mark.asyncio
@@ -122,6 +145,39 @@ class TestAsyncStepInitForm:
         schema_dict = dict(schema.schema)
         vol_keys = [str(getattr(k, "schema", k)) for k in schema_dict]
         assert "scan_interval" in vol_keys
+
+    @staticmethod
+    async def _form_defaults(flow):
+        """Return the values an untouched form would submit."""
+        flow.async_show_form = MagicMock(return_value={})
+        await flow.async_step_init(user_input=None)
+        return flow.async_show_form.call_args.kwargs["data_schema"]({})
+
+    @pytest.mark.asyncio
+    async def test_defaults_come_from_options_then_data(self):
+        """The form shows the values in effect, config flow ones included."""
+        flow = make_flow(
+            options={"scan_interval": 60, "enable_webhook": False},
+            data={
+                "scan_interval": 120,
+                "enable_webhook": True,
+                "http_request_timeout": 45,
+                "enable_api_proxy": True,
+            },
+        )
+        defaults = await self._form_defaults(flow)
+        assert defaults["scan_interval"] == 60
+        assert defaults["enable_webhook"] is False
+        assert defaults["http_request_timeout"] == 45
+        assert defaults["enable_api_proxy"] is True
+
+    @pytest.mark.asyncio
+    async def test_defaults_match_the_runtime_fallbacks(self):
+        """Nothing stored: the form shows what the integration really uses."""
+        defaults = await self._form_defaults(make_flow())
+        assert defaults["http_request_timeout"] == 10
+        assert defaults["history_peripherals_per_scan"] == 1
+        assert defaults["history"] is False
 
 
 class TestCopyConfigToOptions:
@@ -224,6 +280,24 @@ class TestAsyncStepYamlEditor:
         assert placeholders["error"]
         assert placeholders["preview_content"]
         assert "preview_status" in placeholders
+
+    @pytest.mark.asyncio
+    async def test_save_preserves_unknown_options(self):
+        """Saving the YAML keeps the options it does not manage."""
+        flow = make_flow(options={"other": ["kept"]}, data={"scan_interval": 120})
+        # The job writing custom_mapping.yaml is not run
+        flow.hass.async_add_executor_job = AsyncMock()
+        mock = capture_create_entry(flow)
+
+        await flow.async_step_yaml_editor(
+            user_input={"yaml_content": "custom_rules: []"}
+        )
+
+        data = mock.call_args.kwargs["data"]
+        assert data["other"] == ["kept"]
+        assert data["scan_interval"] == 120
+        assert data["edit_custom_mapping"] is True
+        assert data["yaml_content"] == "custom_rules: []"
 
 
 class TestFrRegionNormalization:

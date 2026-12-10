@@ -23,7 +23,6 @@ from .const import (
     CONF_ENABLE_SET_VALUE_RETRY,
     CONF_ENABLE_WEBHOOK,
     CONF_HISTORY_PERIPHERALS_PER_SCAN,
-    CONF_HISTORY_RETRY_DELAY,
     CONF_HTTP_REQUEST_TIMEOUT,
     CONF_PHP_FALLBACK_ENABLED,
     CONF_PHP_FALLBACK_SCRIPT_NAME,
@@ -34,12 +33,10 @@ from .const import (
     DEFAULT_API_PROXY_DISABLE_SECURITY,
     DEFAULT_CONF_ENABLE_API_EEDOMUS,
     DEFAULT_CONF_ENABLE_API_PROXY,
-    DEFAULT_CONF_ENABLE_HISTORY,
     DEFAULT_ENABLE_PANEL,
     DEFAULT_ENABLE_SET_VALUE_RETRY,
     DEFAULT_ENABLE_WEBHOOK,
     DEFAULT_HISTORY_PERIPHERALS_PER_SCAN,
-    DEFAULT_HISTORY_RETRY_DELAY,
     DEFAULT_HTTP_REQUEST_TIMEOUT,
     DEFAULT_PHP_FALLBACK_ENABLED,
     DEFAULT_PHP_FALLBACK_SCRIPT_NAME,
@@ -49,9 +46,33 @@ from .const import (
     UI_OPTIONS_SCHEMA,
     YAML_MAPPING_SCHEMA,
 )
+from .entity import _get_config_value
 from .log import get_logger
 
 _LOGGER = get_logger(__name__)
+
+# Options managed by the init form, with the value the integration runs
+# with when neither entry.options nor entry.data holds the key. The form
+# must display what is really in effect, otherwise saving it untouched
+# would silently change the behavior.
+_OPTION_DEFAULTS = {
+    CONF_ENABLE_API_EEDOMUS: DEFAULT_CONF_ENABLE_API_EEDOMUS,
+    CONF_ENABLE_API_PROXY: DEFAULT_CONF_ENABLE_API_PROXY,
+    CONF_ENABLE_PANEL: DEFAULT_ENABLE_PANEL,
+    # The coordinator and async_setup_entry treat a missing history key as
+    # disabled; DEFAULT_CONF_ENABLE_HISTORY (True) only pre-fills the
+    # config flow form.
+    CONF_ENABLE_HISTORY: False,
+    CONF_HISTORY_PERIPHERALS_PER_SCAN: DEFAULT_HISTORY_PERIPHERALS_PER_SCAN,
+    CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
+    CONF_ENABLE_SET_VALUE_RETRY: DEFAULT_ENABLE_SET_VALUE_RETRY,
+    CONF_ENABLE_WEBHOOK: DEFAULT_ENABLE_WEBHOOK,
+    CONF_API_PROXY_DISABLE_SECURITY: DEFAULT_API_PROXY_DISABLE_SECURITY,
+    CONF_PHP_FALLBACK_ENABLED: DEFAULT_PHP_FALLBACK_ENABLED,
+    CONF_PHP_FALLBACK_SCRIPT_NAME: DEFAULT_PHP_FALLBACK_SCRIPT_NAME,
+    CONF_PHP_FALLBACK_TIMEOUT: DEFAULT_PHP_FALLBACK_TIMEOUT,
+    CONF_HTTP_REQUEST_TIMEOUT: DEFAULT_HTTP_REQUEST_TIMEOUT,
+}
 
 
 async def async_get_translations(hass, language="en"):
@@ -99,64 +120,16 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
         self.yaml_content = ""
 
     def _copy_config_to_options(self):
-        """Copy configuration values from config_entry.data to options.
+        """Return the options currently in effect for the config entry.
 
-        This ensures that values set during config_flow are available in options_flow.
-        Only copies values that haven't been explicitly set in options.
+        Starts from the stored options, so keys unknown to the form are
+        preserved, and fills in every form option from options, then
+        entry.data (the config flow values), then the integration default.
         """
-        # Start with existing options or empty dict
-        if not self._config_entry.options:
-            options = {}
-        else:
-            options = dict(self._config_entry.options)
-
-        # Copy values from config_entry.data (config_flow values)
-        # Only copy if the option hasn't been explicitly set yet
-        config_data = self._config_entry.data
-
-        # Only copy if not already in options
-        if CONF_ENABLE_API_EEDOMUS not in options:
-            options[CONF_ENABLE_API_EEDOMUS] = config_data.get(
-                CONF_ENABLE_API_EEDOMUS, True
-            )
-        if CONF_ENABLE_API_PROXY not in options:
-            options[CONF_ENABLE_API_PROXY] = config_data.get(
-                CONF_ENABLE_API_PROXY, False
-            )
-        if CONF_ENABLE_HISTORY not in options:
-            options[CONF_ENABLE_HISTORY] = config_data.get(CONF_ENABLE_HISTORY, False)
-        if CONF_HISTORY_PERIPHERALS_PER_SCAN not in options:
-            options[CONF_HISTORY_PERIPHERALS_PER_SCAN] = config_data.get(
-                CONF_HISTORY_PERIPHERALS_PER_SCAN, DEFAULT_HISTORY_PERIPHERALS_PER_SCAN
-            )
-        if CONF_SCAN_INTERVAL not in options:
-            options[CONF_SCAN_INTERVAL] = config_data.get(CONF_SCAN_INTERVAL, 300)
-        if CONF_HTTP_REQUEST_TIMEOUT not in options:
-            options[CONF_HTTP_REQUEST_TIMEOUT] = config_data.get(
-                CONF_HTTP_REQUEST_TIMEOUT, DEFAULT_HTTP_REQUEST_TIMEOUT
-            )
-        if CONF_ENABLE_SET_VALUE_RETRY not in options:
-            options[CONF_ENABLE_SET_VALUE_RETRY] = config_data.get(
-                CONF_ENABLE_SET_VALUE_RETRY, True
-            )
-        if CONF_ENABLE_WEBHOOK not in options:
-            options[CONF_ENABLE_WEBHOOK] = config_data.get(CONF_ENABLE_WEBHOOK, True)
-        if CONF_API_PROXY_DISABLE_SECURITY not in options:
-            options[CONF_API_PROXY_DISABLE_SECURITY] = config_data.get(
-                CONF_API_PROXY_DISABLE_SECURITY, False
-            )
-        if CONF_PHP_FALLBACK_ENABLED not in options:
-            options[CONF_PHP_FALLBACK_ENABLED] = config_data.get(
-                CONF_PHP_FALLBACK_ENABLED, False
-            )
-        if CONF_PHP_FALLBACK_SCRIPT_NAME not in options:
-            options[CONF_PHP_FALLBACK_SCRIPT_NAME] = config_data.get(
-                CONF_PHP_FALLBACK_SCRIPT_NAME, "fallback.php"
-            )
-        if CONF_PHP_FALLBACK_TIMEOUT not in options:
-            options[CONF_PHP_FALLBACK_TIMEOUT] = config_data.get(
-                CONF_PHP_FALLBACK_TIMEOUT, 5
-            )
+        entry = self._config_entry
+        options = dict(entry.options or {})
+        for key, default in _OPTION_DEFAULTS.items():
+            options[key] = _get_config_value(entry, key, default)
 
         _LOGGER.debug(
             "Copied config to options: %s",
@@ -172,93 +145,15 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         """Manage the options - comprehensive configuration interface."""
-        # Get current configuration first (needed for both display and submission)
-        current_config = (
-            dict(self.config_entry.options) if self.config_entry.options else {}
-        )
+        # Options in effect, needed for both the form defaults and the save
+        current = self._copy_config_to_options()
 
         # Handle form submission
         if user_input is not None:
-            # Save all options
-            options = {
-                CONF_ENABLE_API_EEDOMUS: user_input.get(
-                    CONF_ENABLE_API_EEDOMUS,
-                    current_config.get(
-                        CONF_ENABLE_API_EEDOMUS, DEFAULT_CONF_ENABLE_API_EEDOMUS
-                    ),
-                ),
-                CONF_ENABLE_API_PROXY: user_input.get(
-                    CONF_ENABLE_API_PROXY,
-                    current_config.get(
-                        CONF_ENABLE_API_PROXY, DEFAULT_CONF_ENABLE_API_PROXY
-                    ),
-                ),
-                CONF_ENABLE_PANEL: user_input.get(
-                    CONF_ENABLE_PANEL,
-                    current_config.get(CONF_ENABLE_PANEL, DEFAULT_ENABLE_PANEL),
-                ),
-                CONF_ENABLE_HISTORY: user_input.get(
-                    CONF_ENABLE_HISTORY,
-                    current_config.get(
-                        CONF_ENABLE_HISTORY, DEFAULT_CONF_ENABLE_HISTORY
-                    ),
-                ),
-                CONF_HISTORY_PERIPHERALS_PER_SCAN: user_input.get(
-                    CONF_HISTORY_PERIPHERALS_PER_SCAN,
-                    current_config.get(
-                        CONF_HISTORY_PERIPHERALS_PER_SCAN,
-                        DEFAULT_HISTORY_PERIPHERALS_PER_SCAN,
-                    ),
-                ),
-                CONF_SCAN_INTERVAL: user_input.get(
-                    CONF_SCAN_INTERVAL,
-                    current_config.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-                ),
-                CONF_ENABLE_SET_VALUE_RETRY: user_input.get(
-                    CONF_ENABLE_SET_VALUE_RETRY,
-                    current_config.get(
-                        CONF_ENABLE_SET_VALUE_RETRY, DEFAULT_ENABLE_SET_VALUE_RETRY
-                    ),
-                ),
-                CONF_ENABLE_WEBHOOK: user_input.get(
-                    CONF_ENABLE_WEBHOOK,
-                    current_config.get(CONF_ENABLE_WEBHOOK, DEFAULT_ENABLE_WEBHOOK),
-                ),
-                CONF_API_PROXY_DISABLE_SECURITY: user_input.get(
-                    CONF_API_PROXY_DISABLE_SECURITY,
-                    current_config.get(
-                        CONF_API_PROXY_DISABLE_SECURITY,
-                        DEFAULT_API_PROXY_DISABLE_SECURITY,
-                    ),
-                ),
-                CONF_PHP_FALLBACK_ENABLED: user_input.get(
-                    CONF_PHP_FALLBACK_ENABLED,
-                    current_config.get(
-                        CONF_PHP_FALLBACK_ENABLED, DEFAULT_PHP_FALLBACK_ENABLED
-                    ),
-                ),
-                CONF_PHP_FALLBACK_SCRIPT_NAME: user_input.get(
-                    CONF_PHP_FALLBACK_SCRIPT_NAME,
-                    current_config.get(
-                        CONF_PHP_FALLBACK_SCRIPT_NAME, DEFAULT_PHP_FALLBACK_SCRIPT_NAME
-                    ),
-                ),
-                CONF_PHP_FALLBACK_TIMEOUT: user_input.get(
-                    CONF_PHP_FALLBACK_TIMEOUT,
-                    current_config.get(
-                        CONF_PHP_FALLBACK_TIMEOUT, DEFAULT_PHP_FALLBACK_TIMEOUT
-                    ),
-                ),
-                CONF_HTTP_REQUEST_TIMEOUT: user_input.get(
-                    CONF_HTTP_REQUEST_TIMEOUT,
-                    current_config.get(
-                        CONF_HTTP_REQUEST_TIMEOUT, DEFAULT_HTTP_REQUEST_TIMEOUT
-                    ),
-                ),
-            }
-
-            # Update config entry options - using async_create_entry as per HA best practices
-            return self.async_create_entry(data=options)
+            # Overlay the submitted fields on the existing options: keys the
+            # form does not manage must survive the save.
+            # Uses async_create_entry as per HA best practices.
+            return self.async_create_entry(data={**current, **user_input})
 
         # Show comprehensive options form
         return self.async_show_form(
@@ -267,65 +162,50 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                 {
                     vol.Optional(
                         CONF_ENABLE_API_EEDOMUS,
-                        default=current_config.get(CONF_ENABLE_API_EEDOMUS, True),
+                        default=current[CONF_ENABLE_API_EEDOMUS],
                     ): bool,
                     vol.Optional(
-                        CONF_ENABLE_API_PROXY,
-                        default=current_config.get(CONF_ENABLE_API_PROXY, False),
+                        CONF_ENABLE_API_PROXY, default=current[CONF_ENABLE_API_PROXY]
                     ): bool,
                     vol.Optional(
-                        CONF_ENABLE_PANEL,
-                        default=current_config.get(
-                            CONF_ENABLE_PANEL, DEFAULT_ENABLE_PANEL
-                        ),
+                        CONF_ENABLE_PANEL, default=current[CONF_ENABLE_PANEL]
                     ): bool,
                     vol.Optional(
                         CONF_HISTORY_PERIPHERALS_PER_SCAN,
-                        default=current_config.get(
-                            CONF_HISTORY_PERIPHERALS_PER_SCAN, 5
-                        ),
+                        default=current[CONF_HISTORY_PERIPHERALS_PER_SCAN],
                     ): int,
                     vol.Optional(
-                        CONF_SCAN_INTERVAL,
-                        default=current_config.get(CONF_SCAN_INTERVAL, 300),
+                        CONF_SCAN_INTERVAL, default=current[CONF_SCAN_INTERVAL]
                     ): int,
                     vol.Optional(
-                        CONF_ENABLE_HISTORY,
-                        default=current_config.get(
-                            CONF_ENABLE_HISTORY, DEFAULT_CONF_ENABLE_HISTORY
-                        ),
+                        CONF_ENABLE_HISTORY, default=current[CONF_ENABLE_HISTORY]
                     ): bool,
                     vol.Optional(
                         CONF_ENABLE_SET_VALUE_RETRY,
-                        default=current_config.get(CONF_ENABLE_SET_VALUE_RETRY, True),
+                        default=current[CONF_ENABLE_SET_VALUE_RETRY],
                     ): bool,
                     vol.Optional(
-                        CONF_ENABLE_WEBHOOK,
-                        default=current_config.get(CONF_ENABLE_WEBHOOK, True),
+                        CONF_ENABLE_WEBHOOK, default=current[CONF_ENABLE_WEBHOOK]
                     ): bool,
                     vol.Optional(
                         CONF_API_PROXY_DISABLE_SECURITY,
-                        default=current_config.get(
-                            CONF_API_PROXY_DISABLE_SECURITY, False
-                        ),
+                        default=current[CONF_API_PROXY_DISABLE_SECURITY],
                     ): bool,
                     vol.Optional(
                         CONF_PHP_FALLBACK_ENABLED,
-                        default=current_config.get(CONF_PHP_FALLBACK_ENABLED, False),
+                        default=current[CONF_PHP_FALLBACK_ENABLED],
                     ): bool,
                     vol.Optional(
                         CONF_PHP_FALLBACK_SCRIPT_NAME,
-                        default=current_config.get(
-                            CONF_PHP_FALLBACK_SCRIPT_NAME, "fallback.php"
-                        ),
+                        default=current[CONF_PHP_FALLBACK_SCRIPT_NAME],
                     ): str,
                     vol.Optional(
                         CONF_PHP_FALLBACK_TIMEOUT,
-                        default=current_config.get(CONF_PHP_FALLBACK_TIMEOUT, 5),
+                        default=current[CONF_PHP_FALLBACK_TIMEOUT],
                     ): int,
                     vol.Optional(
                         CONF_HTTP_REQUEST_TIMEOUT,
-                        default=current_config.get(CONF_HTTP_REQUEST_TIMEOUT, 30),
+                        default=current[CONF_HTTP_REQUEST_TIMEOUT],
                     ): int,
                 }
             ),
@@ -444,55 +324,12 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
 
                 _LOGGER.info("YAML configuration saved successfully")
 
-                # Update options
-                options = {CONF_USE_YAML: True, "yaml_content": yaml_content}
-
-                # Preserve API configuration options
-                current_options = self._copy_config_to_options()
-                options.update(
-                    {
-                        CONF_ENABLE_API_EEDOMUS: current_options.get(
-                            CONF_ENABLE_API_EEDOMUS, True
-                        ),
-                        CONF_ENABLE_API_PROXY: current_options.get(
-                            CONF_ENABLE_API_PROXY, False
-                        ),
-                        CONF_ENABLE_HISTORY: current_options.get(
-                            CONF_ENABLE_HISTORY, False
-                        ),
-                        CONF_HISTORY_RETRY_DELAY: current_options.get(
-                            CONF_HISTORY_RETRY_DELAY, DEFAULT_HISTORY_RETRY_DELAY
-                        ),
-                        CONF_HISTORY_PERIPHERALS_PER_SCAN: current_options.get(
-                            CONF_HISTORY_PERIPHERALS_PER_SCAN,
-                            DEFAULT_HISTORY_PERIPHERALS_PER_SCAN,
-                        ),
-                        CONF_SCAN_INTERVAL: current_options.get(
-                            CONF_SCAN_INTERVAL, 300
-                        ),
-                        CONF_ENABLE_SET_VALUE_RETRY: current_options.get(
-                            CONF_ENABLE_SET_VALUE_RETRY, True
-                        ),
-                        CONF_ENABLE_WEBHOOK: current_options.get(
-                            CONF_ENABLE_WEBHOOK, True
-                        ),
-                        CONF_API_PROXY_DISABLE_SECURITY: current_options.get(
-                            CONF_API_PROXY_DISABLE_SECURITY, False
-                        ),
-                        CONF_PHP_FALLBACK_ENABLED: current_options.get(
-                            CONF_PHP_FALLBACK_ENABLED, False
-                        ),
-                        CONF_PHP_FALLBACK_SCRIPT_NAME: current_options.get(
-                            CONF_PHP_FALLBACK_SCRIPT_NAME, "fallback.php"
-                        ),
-                        CONF_PHP_FALLBACK_TIMEOUT: current_options.get(
-                            CONF_PHP_FALLBACK_TIMEOUT, 5
-                        ),
-                        CONF_HTTP_REQUEST_TIMEOUT: current_options.get(
-                            CONF_HTTP_REQUEST_TIMEOUT, DEFAULT_HTTP_REQUEST_TIMEOUT
-                        ),
-                    }
-                )
+                # Overlay the YAML keys on the existing options
+                options = {
+                    **self._copy_config_to_options(),
+                    CONF_USE_YAML: True,
+                    "yaml_content": yaml_content,
+                }
 
                 # Save options to config entry - using data parameter as per HA best practices
                 _LOGGER.debug("Saving YAML configuration")
