@@ -1,0 +1,11 @@
+# Dependencies of the real Home Assistant suite (tests/ha/), Python 3.14.
+#
+# Kept apart from requirements-test.txt: pytest-homeassistant-custom-component
+# pins exact versions of homeassistant (2026.10.4), pytest and pytest-asyncio
+# that conflict with the ones of the unit suite. Install it in its own
+# environment.
+pytest-homeassistant-custom-component==0.13.375
+# Version required by the frontend component of Home Assistant 2026.10.4
+# (homeassistant/components/frontend/manifest.json): Home Assistant sets the
+# frontend up as soon as the integration depends on it.
+home-assistant-frontend==20260930.5

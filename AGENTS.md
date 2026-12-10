@@ -20,6 +20,7 @@ Home Assistant custom integration for the Eedomus box (Python 3.9+, vanilla JS p
 ## Running and verifying
 
 - Unit tests: `python3 -m pytest tests/unit/ -q`. Panel JS harnesses: `node tests/js/test-coherence.js` and `node tests/js/test-i18n-guard.js` (strict — both wired into CI).
+- Real Home Assistant tests (config flow, registries, setup/unload): `uv run --no-project --python 3.14 --with-requirements requirements-test-ha.txt -- python -m pytest tests/ha/ -q`. Always a separate pytest run: the pins conflict with `requirements-test.txt`, and `tests/ha/pytest.ini` replaces the root pytest configuration.
 - E2E (`tests/e2e/`) needs `.env` with `HA_TOKEN` and the live Pi — never mock it. Two strates (AD-16): live-Pi (`pytest tests/e2e/ -m "e2e and not e2e_sim"`) is the regression truth, never mocked; the simulator (`-m e2e_sim`) covers multi-box and destructive — it completes the live strate, never replaces it; Flask stays test-only (`requirements-test.txt`).
 - 2 live-Pi E2E tests are state-dependent: they require a non-empty backfill queue; on an up-to-date (drained) box they fail — expected, not regressions.
 - `ha core logs` over plain SSH returns unauthorized — use `sudo -i ha core logs` or the log-bridge scripts (`get_rasp_logs.sh`, `watch_logs.sh`).

@@ -23,6 +23,19 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
   `websocket_api`, plus `recorder` as an optional load-order dependency
 - Fixed blocking disk access in the event loop: the manifest read of the
   panel setup and the mapping file existence checks run in the executor
+- Options form: saving it no longer erases the options it does not manage,
+  and it now shows the values really in effect - options first, then the
+  values chosen at configuration time, then the integration default. The
+  first save used to silently replace the configured scan interval, HTTP
+  timeout, proxy mode... The displayed defaults are the runtime ones:
+  HTTP timeout 10 s (was 30), 1 peripheral per history scan (was 5),
+  history off (was on)
+- Lights no longer all disappear when no peripheral has a light as its
+  parent, and a peripheral whose parent is missing from the box or has no
+  mapping no longer breaks the light, switch and cover platforms
+- New test suite running the integration inside the real Home Assistant
+  (`tests/ha/`, `requirements-test-ha.txt`), with a fictitious eedomus
+  box, wired into CI
 
 ## 0.15.0 (unstable - in development)
 

@@ -33,7 +33,8 @@ async def async_setup_entry(
             ha_entity = coordinator.data[periph_id]["ha_entity"]
 
         parent_id = periph.get("parent_periph_id", None)
-        if parent_id and coordinator.data[parent_id]["ha_entity"] == "light":
+        parent_data = coordinator.data.get(parent_id) or {}
+        if parent_data.get("ha_entity") == "light":
             # children are managed by the parent... is this a good idea?
             eedomus_mapping = None
             if periph.get("usage_id") == "26":
