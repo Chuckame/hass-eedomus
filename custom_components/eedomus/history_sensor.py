@@ -17,12 +17,13 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .entity import get_entry_prefix
+from .entity_ids import PeriphEntityIdMixin
 from .log import get_logger
 
 _LOGGER = get_logger(__name__)
 
 
-class EedomusHistorySensor(CoordinatorEntity, SensorEntity):
+class EedomusHistorySensor(PeriphEntityIdMixin, CoordinatorEntity, SensorEntity):
     """Represents historical data for a specific device.
 
     This is a dedicated entity for storing historical data with proper configuration
@@ -71,7 +72,9 @@ class EedomusHistorySensor(CoordinatorEntity, SensorEntity):
         }
 
 
-class EedomusHistoryProgressSensor(CoordinatorEntity, SensorEntity):
+class EedomusHistoryProgressSensor(
+    PeriphEntityIdMixin, CoordinatorEntity, SensorEntity
+):
     """Represents the history retrieval progress for a specific device."""
 
     def __init__(

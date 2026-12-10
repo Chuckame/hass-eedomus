@@ -30,6 +30,14 @@ from tests.e2e._sim_harness import (
 pytestmark = [pytest.mark.e2e, pytest.mark.e2e_sim]
 
 
+def is_dump_entity(state):
+    """Tell the entities of the simulated box apart, by their name.
+
+    New entity IDs are based on the API code, not on the name.
+    """
+    return "fibaro" in state["attributes"].get("friendly_name", "").lower()
+
+
 @pytest.fixture(scope="module")
 def simulated_box():
     """The simulator process on the Pi, started and stopped by the harness."""
@@ -91,7 +99,7 @@ class TestSimulatedBoxConfigFlow:
         while time.time() < deadline:
             r = ha_api.get("/api/states")
             r.raise_for_status()
-            found = [s for s in r.json() if "fibaro" in s["entity_id"]]
+            found = [s for s in r.json() if is_dump_entity(s)]
             if found:
                 break
             time.sleep(2)
@@ -119,7 +127,7 @@ class TestSimulatedBoxRemoval:
         while time.time() < deadline:
             r = ha_api.get("/api/states")
             r.raise_for_status()
-            if not [s for s in r.json() if "fibaro" in s["entity_id"]]:
+            if not [s for s in r.json() if is_dump_entity(s)]:
                 return
             time.sleep(2)
         pytest.fail("dump entities still present after entry removal")
