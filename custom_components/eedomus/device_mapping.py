@@ -62,7 +62,7 @@ async def load_yaml_file_async(hass, file_path: str) -> Optional[Dict[str, Any]]
     try:
         _LOGGER.debug("📖 Attempting to load YAML file asynchronously: %s", file_path)
 
-        if not os.path.exists(file_path):
+        if not await hass.async_add_executor_job(os.path.exists, file_path):
             _LOGGER.error("❌ YAML file not found: %s", file_path)
             return None
 
@@ -285,13 +285,13 @@ async def load_yaml_mappings_async(hass, base_path: str = "") -> Dict[str, Any]:
     _LOGGER.debug("📁 Custom mapping file path: %s", custom_file)
 
     # Check if files exist before loading
-    if not os.path.exists(default_file):
+    if not await hass.async_add_executor_job(os.path.exists, default_file):
         _LOGGER.error("❌ CRITICAL: Default YAML file not found at: %s", default_file)
         _LOGGER.error("❌ This will cause all dynamic properties to be empty!")
     else:
         _LOGGER.debug("✅ Default YAML file found")
 
-    if os.path.exists(custom_file):
+    if await hass.async_add_executor_job(os.path.exists, custom_file):
         _LOGGER.debug("✅ Custom YAML file found")
     else:
         _LOGGER.debug(

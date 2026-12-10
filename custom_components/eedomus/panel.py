@@ -164,13 +164,15 @@ async def async_setup_panel(hass: HomeAssistant) -> None:
             StaticPathConfig(PANEL_ASSETS_URL, str(www_path), False)
         ]
     )
+    # The URL carries the manifest version: a disk read, kept off the loop.
+    module_url = await hass.async_add_executor_job(panel_module_url)
     await async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_COMPONENT_NAME,
         sidebar_title=PANEL_SIDEBAR_TITLE,
         sidebar_icon=PANEL_SIDEBAR_ICON,
-        module_url=panel_module_url(),
+        module_url=module_url,
         require_admin=True,
     )
     hass.data[DOMAIN][_PANEL_REGISTERED_KEY] = True

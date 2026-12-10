@@ -76,13 +76,7 @@ Si vous souhaitez ajouter une nouvelle langue, suivez ces étapes :
 2. **Traduisez les chaînes** :
    - Utilisez le fichier `en.json` comme référence pour traduire toutes les chaînes.
 
-3. **Mettez à jour le manifest** :
-   - Ajoutez la nouvelle langue dans le fichier `manifest.json` :
-     ```json
-     "language": ["fr", "es"]
-     ```
-
-4. **Redémarrez Home Assistant** :
+3. **Redémarrez Home Assistant** :
    - Après avoir ajouté la nouvelle langue, redémarrez Home Assistant pour appliquer les changements.
 
 ## Dépannage

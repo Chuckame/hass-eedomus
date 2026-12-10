@@ -15,6 +15,14 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 - CI runs on Python 3.14 (the version Home Assistant requires) and
   Node 24; the lint job uses the same black and isort versions as the
   pre-push hook
+- Minimum Home Assistant version declared for HACS: 2026.9.0 (`hacs.json`)
+- `manifest.json` limited to the keys Home Assistant knows
+  (`integration_type: hub` added; `category`, `options_flow`, `icon`,
+  `logo`, `render_icon` and `language` removed) and declaring the
+  components the integration uses: `frontend`, `http`, `panel_custom`,
+  `websocket_api`, plus `recorder` as an optional load-order dependency
+- Fixed blocking disk access in the event loop: the manifest read of the
+  panel setup and the mapping file existence checks run in the executor
 
 ## 0.15.0 (unstable - in development)
 

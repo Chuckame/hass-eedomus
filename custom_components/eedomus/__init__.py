@@ -689,7 +689,7 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
             custom_mapping_path = os.path.join(
                 os.path.dirname(__file__), "config", "custom_mapping.yaml"
             )
-            if os.path.exists(custom_mapping_path):
+            if await hass.async_add_executor_job(os.path.exists, custom_mapping_path):
                 # Backup the custom mapping file using async executor to avoid blocking
                 backup_path = f"{custom_mapping_path}.backup_v{config_entry.version}"
 
