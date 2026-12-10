@@ -20,7 +20,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v7
       with:
-        python-version: '3.11'
+        python-version: '3.14'
         cache: 'pip'
     
     - name: Install dependencies
@@ -44,7 +44,7 @@ jobs:
       with:
         # Matches the runner's bundled major; the JS suite only needs
         # a stock Node runtime.
-        node-version: '20.x'
+        node-version: '24.x'
     
     # Strict on purpose: a failed JS assertion must fail the workflow.
     - name: Run JS coherence tests

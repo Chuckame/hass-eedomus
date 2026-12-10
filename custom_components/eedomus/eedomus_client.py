@@ -9,7 +9,6 @@ import traceback
 from typing import Any, Dict, Optional
 
 import aiohttp
-from async_timeout import timeout as async_timeout
 from homeassistant.config_entries import ConfigEntry
 
 from .const import (
@@ -138,7 +137,7 @@ class EedomusClient:
                 await asyncio.sleep(self.min_request_delay - time_since_last)
 
             try:
-                async with async_timeout(self.http_request_timeout):
+                async with asyncio.timeout(self.http_request_timeout):
                     async with self.session.get(url, params=params) as resp:
                         # Read the raw data
                         raw_data = await resp.read()
@@ -359,7 +358,7 @@ class EedomusClient:
                     await asyncio.sleep(self.min_request_delay - time_since_last)
 
                 try:
-                    async with async_timeout(self.php_fallback_timeout):
+                    async with asyncio.timeout(self.php_fallback_timeout):
                         async with self.session.get(
                             php_fallback_script_url, params=params
                         ) as resp:

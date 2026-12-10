@@ -89,12 +89,12 @@ else
     FORMAT_FILES=$(git ls-files -- '*.py' | grep -E '^(custom_components|tests/unit|scripts)/' || true)
     if [ -n "$FORMAT_FILES" ]; then
         if ! echo "$FORMAT_FILES" | xargs uv run --quiet --no-project \
-            --with "black==26.10.1" -- python -m black --check \
+            --with "black==26.12.0" -- python -m black --check \
             > /dev/null 2>&1; then
             echo "❌ ERROR: black --check failed — deployment aborted."
             echo ""
             echo "   To fix:"
-            echo "     uv run --no-project --with black==26.10.1 -- \\"
+            echo "     uv run --no-project --with black==26.12.0 -- \\"
             echo "         python -m black \$(git ls-files -- '*.py')"
             echo "   Then commit the fix and run this script again."
             exit 1
