@@ -47,7 +47,7 @@ from .module_models import async_load_zwave_models
 
 # Import service setup
 from .panel import async_setup_panel, async_unload_panel
-from .peripheral_cleanup import async_auto_cleanup
+from .peripheral_cleanup import async_auto_cleanup, async_remove_device
 from .services import async_setup_services
 from .webhook import EedomusWebhookView
 
@@ -754,6 +754,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         else:
             _LOGGER.warning("eedomus integration entry not found during unload")
     return unload_ok
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, config_entry: ConfigEntry, device_entry
+) -> bool:
+    """Let the user delete a device whose peripherals left the box."""
+    return await async_remove_device(hass, config_entry, device_entry)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

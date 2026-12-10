@@ -109,7 +109,8 @@ async def _async_auto_cleanup(hass, entry, coordinator) -> None:
     if decision.refused and decision.refused != coordinator.refused_cleanup:
         _LOGGER.warning(
             "%d of the %d known peripherals are missing from the box (%s): this "
-            "looks like a problem with the box, so none is removed",
+            "looks like a problem with the box, so none is removed. If they "
+            "really were deleted, delete their devices from Home Assistant",
             len(decision.refused),
             len(known),
             ", ".join(sorted(decision.refused)),
@@ -176,3 +177,29 @@ async def async_remove_peripherals(
     if removed:
         _LOGGER.info("Removed %d peripherals from Home Assistant", len(removed))
     return frozenset(removed)
+
+
+async def async_remove_device(hass, entry, device) -> bool:
+    """Remove a device at the request of the user; return False to refuse.
+
+    Accepted only when the box reports neither the peripheral of the device
+    nor any of those whose entities are on it.
+    """
+    from homeassistant.helpers import entity_registry as er
+
+    coordinator = _get_coordinator(hass, entry)
+    if coordinator is None or coordinator.box_periph_ids is None:
+        return False
+    periph_ids = {device_periph_id(device, entry.entry_id)} | {
+        entity_periph_id(entity, entry.entry_id)
+        for entity in er.async_entries_for_device(
+            er.async_get(hass), device.id, include_disabled_entities=True
+        )
+        if entity.config_entry_id == entry.entry_id
+    }
+    # None: a device of the box itself, or an entity of unknown origin
+    if None in periph_ids or periph_ids & coordinator.box_periph_ids:
+        return False
+    with box_log_context(resolve_box_tag(entry)):
+        await async_remove_peripherals(hass, entry, periph_ids)
+    return True

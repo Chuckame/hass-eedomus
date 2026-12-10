@@ -6,12 +6,14 @@ import logging
 from typing import Any
 
 import pytest
+from homeassistant.components.config import device_registry as device_registry_commands
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.eedomus import async_remove_config_entry_device
 from custom_components.eedomus.const import COORDINATOR, DOMAIN
 from custom_components.eedomus.peripheral_cleanup import async_remove_peripherals
 
@@ -540,3 +542,128 @@ class TestGuards:
 
         assert _periphs(hass, init_integration) == ALL
         assert len(_refusals(caplog)) == 1
+
+
+class TestDeviceRemovedByTheUser:
+    """Deleting a device from the user interface."""
+
+    async def _remove(
+        self, hass: HomeAssistant, entry: MockConfigEntry, periph_id: str
+    ) -> bool:
+        """Ask the integration whether the device can be deleted."""
+        return await async_remove_config_entry_device(
+            hass, entry, _device(hass, entry, periph_id)
+        )
+
+    async def test_peripheral_on_the_box(
+        self, hass: HomeAssistant, init_integration: MockConfigEntry
+    ) -> None:
+        """The device of an existing peripheral cannot be deleted."""
+        assert not await self._remove(hass, init_integration, RELAY_ID)
+        assert _periphs(hass, init_integration) == ALL
+
+    async def test_peripheral_gone(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+        full_refresh,
+        hass_ws_client,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The way out when too many peripherals are missing."""
+        box.remove(*TOO_MANY)
+        await full_refresh()
+        device_registry_commands.async_setup(hass)
+        client = await hass_ws_client(hass)
+        for periph_id in TOO_MANY:
+            await client.send_json_auto_id(
+                {
+                    "type": "config/device_registry/remove",
+                    "device_id": _device(hass, init_integration, periph_id).id,
+                }
+            )
+            response = await client.receive_json()
+            assert response["success"], response
+        await hass.async_block_till_done()
+
+        assert _periphs(hass, init_integration) == ALL - set(TOO_MANY)
+        assert _device_periphs(hass, init_integration).isdisjoint(TOO_MANY)
+        await full_refresh()
+        assert set(_coordinator(hass, init_integration).data) == ALL - set(TOO_MANY)
+        assert not _problems(caplog)
+
+    async def test_parent_gone_but_not_its_children(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+        full_refresh,
+    ) -> None:
+        """The device still holds entities of existing peripherals."""
+        box.remove(MULTI_PARENT_ID)
+        await full_refresh()
+
+        assert not await self._remove(hass, init_integration, MULTI_PARENT_ID)
+        assert MULTI_CHILD_1_ID in _periphs(hass, init_integration)
+
+    @pytest.mark.parametrize("prefix", ["eedomus_box_", "eedomus_box_main_"])
+    async def test_box(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        prefix: str,
+    ) -> None:
+        """The devices of the box itself cannot be deleted."""
+        device = _find_device(
+            hass, init_integration, f"{prefix}{init_integration.entry_id}"
+        )
+        assert device
+        assert not await async_remove_config_entry_device(
+            hass, init_integration, device
+        )
+
+    @pytest.mark.parametrize("entry_options", [{"auto_cleanup": False}])
+    async def test_list_not_usable(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+        full_refresh,
+    ) -> None:
+        """The latest usable list counts; without any, refuse."""
+        box.remove(RELAY_ID)
+        box.fail("http_error", "periph.list")
+        await full_refresh()
+        # According to the latest list, it still exists
+        assert not await self._remove(hass, init_integration, RELAY_ID)
+        # Not a single list since the setup
+        await _reload(hass, init_integration)
+        assert not await self._remove(hass, init_integration, RELAY_ID)
+
+        box.recover()
+        await full_refresh()
+        box.fail("http_error", "periph.list")
+        await full_refresh()
+        assert await self._remove(hass, init_integration, RELAY_ID)
+        assert RELAY_ID not in _periphs(hass, init_integration)
+
+    async def test_not_loaded_or_push_only(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+    ) -> None:
+        """Without a coordinator, refuse."""
+        assert await hass.config_entries.async_unload(init_integration.entry_id)
+        await hass.async_block_till_done()
+        box.remove(RELAY_ID)
+        assert not await self._remove(hass, init_integration, RELAY_ID)
+
+        hass.config_entries.async_update_entry(
+            init_integration, options={"api_eedomus": False, "enable_api_proxy": True}
+        )
+        await _setup(hass, init_integration)
+        assert init_integration.state is ConfigEntryState.LOADED
+        assert not await self._remove(hass, init_integration, RELAY_ID)
+        assert _periphs(hass, init_integration) == ALL

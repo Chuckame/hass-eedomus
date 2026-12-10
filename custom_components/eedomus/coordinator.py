@@ -131,6 +131,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # Cleanup of the peripherals deleted on the box (peripheral_cleanup.py)
         # ids of the latest periph.list, None if that call was not usable
         self.fetched_periph_ids: frozenset[str] | None = None
+        # ids of the latest usable periph.list, None if there was none
+        self.box_periph_ids: frozenset[str] | None = None
         # missing peripherals already reported as too many to be removed
         self.refused_cleanup: frozenset[str] = frozenset()
         # True once the platforms are set up
@@ -817,6 +819,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         peripherals_response = await self.client.get_periph_list()
         # Noted here, because a failed call ends up as an empty list below
         self.fetched_periph_ids = listed_periph_ids(peripherals_response)
+        if self.fetched_periph_ids is not None:
+            self.box_periph_ids = self.fetched_periph_ids
         self._endpoint_timings["get_periph_list"] = (
             datetime.now() - start_time
         ).total_seconds()
