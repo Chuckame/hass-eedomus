@@ -32,6 +32,7 @@ from .eedomus_client import is_auth_error
 from .entity import _get_config_value, get_entry_prefix, map_device_to_ha_entity
 from .light_or_switch import apply_light_or_switch
 from .log import box_log_context, get_logger, resolve_box_tag
+from .peripheral_cleanup import async_auto_cleanup, listed_periph_ids
 
 _LOGGER = get_logger(__name__)
 
@@ -126,6 +127,14 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # a round).
         self._seam_cursor = 0
         self._scan_interval = scan_interval
+
+        # Cleanup of the peripherals deleted on the box (peripheral_cleanup.py)
+        # ids of the latest periph.list, None if that call was not usable
+        self.fetched_periph_ids: frozenset[str] | None = None
+        # missing peripherals already reported as too many to be removed
+        self.refused_cleanup: frozenset[str] = frozenset()
+        # True once the platforms are set up
+        self.auto_cleanup_ready = False
 
         # Timing metrics for performance monitoring
         self._last_processing_time = 0.0
@@ -806,6 +815,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # Track timing and data size for each endpoint
         start_time = datetime.now()
         peripherals_response = await self.client.get_periph_list()
+        # Noted here, because a failed call ends up as an empty list below
+        self.fetched_periph_ids = listed_periph_ids(peripherals_response)
         self._endpoint_timings["get_periph_list"] = (
             datetime.now() - start_time
         ).total_seconds()
@@ -1026,6 +1037,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # Mapping table only displayed on initial startup, not on subsequent refreshes
         # This reduces log volume while maintaining useful startup information
         self.data = aggregated_data
+        if self.auto_cleanup_ready:
+            await async_auto_cleanup(self.hass, self.config_entry, self)
         return aggregated_data
 
     async def _async_partial_refresh(self):
@@ -1245,6 +1258,34 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             periph.get("periph_id"),
         )
         return False
+
+    async def async_forget_peripherals(self, periph_ids) -> None:
+        """Drop the data and the history import state of peripherals."""
+        for peripherals in (
+            self.data,
+            self._all_peripherals,
+            self._dynamic_peripherals,
+            self._backfill_eligible_peripherals,
+            self._import_miss_count,
+        ):
+            for periph_id in periph_ids:
+                (peripherals or {}).pop(periph_id, None)
+        self._backfill_priority = [
+            periph_id
+            for periph_id in self._backfill_priority
+            if periph_id not in periph_ids
+        ]
+
+        # Persisted: the history sensors are recreated from it at setup
+        changed = False
+        for periph_id in periph_ids:
+            for state in (self._history_progress, self._retry_queue, self._error_count):
+                changed |= state.pop(periph_id, None) is not None
+            for control in (self._backfill_ignored, self._backfill_paused):
+                changed |= periph_id in control
+                control.discard(periph_id)
+        if changed:
+            await self._save_backfill_persistence()
 
     def get_all_peripherals(self):
         """Return all peripherals (for entity setup)."""
@@ -1594,6 +1635,9 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             for periph_id in history_queue:
                 if quota <= 0:
                     break
+                if periph_id not in self._backfill_eligible_peripherals:
+                    # Removed while the previous one was being fetched
+                    continue
                 _LOGGER.debug("Worker retrieving history for %s", periph_id)
                 if periph_id in self._backfill_priority:
                     self._backfill_priority.remove(periph_id)

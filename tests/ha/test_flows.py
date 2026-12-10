@@ -32,6 +32,7 @@ RUNTIME_DEFAULTS = {
     "relays_as_switch": False,
     "force_light": [],
     "force_switch": [],
+    "auto_cleanup": True,
 }
 # Multiple selectors have no default: it would come back once cleared
 SELECTORS = {"force_light", "force_switch"}
@@ -51,6 +52,7 @@ CONFIG_FLOW_VALUES = {
     "php_fallback_script_name": "custom.php",
     "php_fallback_timeout": 8,
     "http_request_timeout": 45,
+    "auto_cleanup": False,
 }
 
 
