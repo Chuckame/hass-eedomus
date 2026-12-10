@@ -89,6 +89,7 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `relays_as_switch` | booléen | `false` | Expose en interrupteurs les lumières qui ne savent pas varier (voir ci-dessous) |
 | `force_light` | liste | - | Périphériques toujours exposés en lumière |
 | `force_switch` | liste | - | Périphériques toujours exposés en interrupteur |
+| `ignored_peripherals` | liste | - | Périphériques tenus à l'écart de Home Assistant (voir ci-dessous) |
 | `auto_cleanup` | booléen | `true` | Retire de Home Assistant les périphériques supprimés sur la box (voir ci-dessous) |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
 
@@ -131,6 +132,16 @@ La box fait foi : un périphérique supprimé sur la box est retiré de Home Ass
 Par sécurité, rien n'est retiré quand la box ne répond pas correctement, ou quand plus de 30 % des périphériques manquent d'un coup : un avertissement est journalisé à la place. Si vous en avez réellement supprimé autant, supprimez leurs appareils dans Home Assistant : leur page a un bouton **Supprimer**, qui ne fonctionne que pour les périphériques absents de la box.
 
 L'option `auto_cleanup` désactive ce comportement.
+
+### Périphériques ignorés
+
+Sélectionnez dans **Périphériques à ignorer** ceux que vous ne voulez pas dans Home Assistant : ils n'ont aucune entité (capteurs de batterie et d'historique compris), leur historique n'est pas importé, et ce que Home Assistant en avait déjà (entités, appareil, état de l'import d'historique) est retiré à l'enregistrement des options. Rien n'est supprimé sur la box. Désélectionnez un périphérique pour le retrouver.
+
+Les autres périphériques restent ce qu'ils sont :
+
+- Les enfants d'un parent ignoré ont chacun leur appareil.
+- Une lumière RGBW perd sa couleur si l'un de ses canaux de couleur est ignoré, car c'est là que la couleur est lue et écrite ; elle sait toujours varier. Pour la garder, masquez plutôt les canaux dans Home Assistant.
+- Un thermostat se passe de la température actuelle si son capteur est ignoré, et un total d'énergie ne compte plus un compteur ignoré.
 
 ## Multi-box
 
