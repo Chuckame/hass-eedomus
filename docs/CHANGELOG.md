@@ -2,6 +2,20 @@
 
 Historical release notes are preserved in the [docs/](docs/) folder. This page is the version index.
 
+## [Unreleased]
+
+- No runtime requirement of our own any more: `aiohttp`, `requests` and
+  `yarl` are gone from the manifest (Home Assistant supplies `aiohttp`,
+  the other two are not imported by the integration), and the undeclared
+  `async_timeout` import is replaced by the standard `asyncio.timeout`
+- Development and test dependencies upgraded (pytest 9.2.0,
+  pytest-asyncio 1.5.0, black 26.12.0, mkdocs-material 9.8.2,
+  types-requests 2.33.0.20261030, setuptools 84.2.1, Home Assistant
+  2026.12.1); `types-aiohttp`, which does not exist on PyPI, is removed
+- CI runs on Python 3.14 (the version Home Assistant requires) and
+  Node 24; the lint job uses the same black and isort versions as the
+  pre-push hook
+
 ## 0.15.0 (unstable - in development)
 
 - Multi-box support: per-instance entity/unique_id prefixing and service routing (PR #104, #105)
