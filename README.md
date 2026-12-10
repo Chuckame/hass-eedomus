@@ -253,9 +253,18 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `php_fallback_script_name` | string | `fallback.php` | Fallback script name on the box |
 | `php_fallback_timeout` | integer | `5` | Fallback request timeout (seconds) |
 | `http_request_timeout` | integer | `10` | Timeout for eedomus API requests (seconds) |
+| `relays_as_switch` | boolean | `false` | Expose the lights that cannot dim as switches (see below) |
+| `force_light` | list | - | Peripherals always exposed as lights |
+| `force_switch` | list | - | Peripherals always exposed as switches |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
 
 Recommended `scan_interval`: 30-60s for testing, 300s (default) for production, 600-900s for large installations.
+
+### Lights and switches
+
+The eedomus box has a single usage for lights, so all of them are `light` entities by default. Tick **Expose on/off lights as switches** to turn the plain relays into `switch` entities. A light stays a light when it is RGBW, or when it can dim: an intermediate value in its value list, or the Z-Wave class 38 (multilevel switch). Two lists fix the peripherals that are not told apart correctly.
+
+An entity that changes keeps its object ID, name, area, icon, labels and other customizations: `light.eedomus_<API code>` becomes `switch.eedomus_<API code>`, and unticking the box brings it back. Its history starts again, and **automations, scripts and dashboards are not rewritten**: those calling `light.*` services must be changed to `switch.*`.
 
 ### Entity IDs
 

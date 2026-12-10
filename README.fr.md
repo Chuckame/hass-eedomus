@@ -86,9 +86,18 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `php_fallback_script_name` | texte | `fallback.php` | Nom du script de fallback sur la box |
 | `php_fallback_timeout` | entier | `5` | Timeout des requêtes de fallback (secondes) |
 | `http_request_timeout` | entier | `10` | Timeout des requêtes vers l'API eedomus (secondes) |
+| `relays_as_switch` | booléen | `false` | Expose en interrupteurs les lumières qui ne savent pas varier (voir ci-dessous) |
+| `force_light` | liste | - | Périphériques toujours exposés en lumière |
+| `force_switch` | liste | - | Périphériques toujours exposés en interrupteur |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
 
 `scan_interval` recommandé : 30-60 s pour tester, 300 s (défaut) en production, 600-900 s pour les grosses installations.
+
+### Lumières et interrupteurs
+
+La box eedomus n'a qu'un seul usage pour les lumières : par défaut, toutes sont des entités `light`. Cochez **Exposer les lumières tout ou rien en interrupteurs** pour faire des simples relais des entités `switch`. Une lumière reste une lumière si elle est RGBW ou si elle sait varier : une valeur intermédiaire dans sa liste de valeurs, ou la classe Z-Wave 38 (multilevel switch). Deux listes permettent de corriger les périphériques mal reconnus.
+
+Une entité qui change garde son identifiant d'objet, son nom, sa pièce, son icône, ses étiquettes et ses autres personnalisations : `light.eedomus_<code API>` devient `switch.eedomus_<code API>`, et décocher la case la rétablit. Son historique repart de zéro, et **les automatisations, scripts et tableaux de bord ne sont pas réécrits** : ceux qui appellent les services `light.*` doivent passer à `switch.*`.
 
 ### Identifiants d'entité
 
