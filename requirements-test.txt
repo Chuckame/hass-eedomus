@@ -1,13 +1,12 @@
 # Test dependencies for hass-eedomus
 # Unit tests (tests/unit/) and E2E tests (tests/e2e/)
-pytest>=7.0.0
+pytest>=9.2.0
 pytest-timeout>=2.4.0
-pytest-asyncio>=1.4.1.post1
+pytest-asyncio>=1.5.0
 requests>=2.31.0
 # Required by the integration modules under unit test
 voluptuous>=0.16.0
 aiohttp>=3.14.5
-async-timeout>=5.0.1
 PyYAML>=6.0.3
 # Websocket client for the E2E tests against the live instance (tests/e2e/)
 websockets>=17.4
