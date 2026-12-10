@@ -11,19 +11,21 @@ from .const import COORDINATOR, DOMAIN, SENSOR_DEVICE_CLASSES
 from .entity import EedomusEntity, map_device_to_ha_entity
 from .log import get_logger
 from .text_sensor import EedomusTextSensor
+from .units import sensor_class_and_unit
 from .value_resolver import resolve_display_value
 
 _LOGGER = get_logger(__name__)
 
-# Mapping of device_class to default units
-DEVICE_CLASS_UNITS = {
-    "temperature": "°C",
-    "humidity": "%",
-    "illuminance": "lx",
-    "power": "W",
-    "energy": "Wh",
-    "voltage": "V",
-    "current": "A",
+# Device class and unit of the subtypes, when the box reports no unit
+SUBTYPE_DEFAULTS = {
+    "temperature": ("temperature", "°C"),
+    "humidity": ("humidity", "%"),
+    "energy": ("energy", "Wh"),
+    "power": ("power", "W"),
+    "time": (None, "h"),
+    "cpu_usage": ("cpu", "%"),
+    "cpu": ("cpu", "%"),
+    "disk_free_space": ("data_size", "B"),
 }
 
 
@@ -220,6 +222,9 @@ def is_system_sensor(periph, mapping=None):
 class EedomusSensor(EedomusEntity, SensorEntity):
     """Representation of an eedomus sensor."""
 
+    _attr_device_class = None
+    _attr_native_unit_of_measurement = None
+
     def __init__(self, coordinator, periph_id):
         """Initialize the sensor."""
         super().__init__(coordinator, periph_id)
@@ -290,35 +295,17 @@ class EedomusSensor(EedomusEntity, SensorEntity):
         if periph_info.get("ha_entity") == "text_sensor" and not periph_type:
             periph_type = "text"
 
-        # Set default device class for all sensors
-        self._attr_device_class = None
-        self._attr_native_unit_of_measurement = None
-
-        if periph_type == "temperature":
-            self._attr_device_class = "temperature"
-            self._attr_native_unit_of_measurement = "°C"
-        elif periph_type == "humidity":
-            self._attr_device_class = "humidity"
-            self._attr_native_unit_of_measurement = "%"
-        elif periph_type == "energy":
-            self._attr_device_class = "energy"
-            self._attr_native_unit_of_measurement = "Wh"
-        elif periph_type == "power":
-            self._attr_device_class = "power"
-            self._attr_native_unit_of_measurement = "W"
-        elif periph_type == "time":
-            self._attr_device_class = None
-            self._attr_native_unit_of_measurement = "h"
-        elif periph_type == "cpu_usage" or periph_type == "cpu":
-            self._attr_device_class = "cpu"
-            self._attr_native_unit_of_measurement = "%"
-        elif periph_type == "disk_free_space":
-            self._attr_device_class = "data_size"
-            self._attr_native_unit_of_measurement = "B"
-        elif periph_type == "text":
+        if periph_type == "text":
             # Text sensors have no device class and publish non-numeric states
             self._is_text = True
-        # Add more specific types as needed
+        else:
+            self._attr_device_class, self._attr_native_unit_of_measurement = (
+                sensor_class_and_unit(
+                    periph_info.get("unit"),
+                    periph_type,
+                    *SUBTYPE_DEFAULTS.get(periph_type, (None, None)),
+                )
+            )
 
         # Set icon from entity_specifics if available
         entity_specifics = periph_info.get("entity_specifics", {})
@@ -394,17 +381,6 @@ class EedomusSensor(EedomusEntity, SensorEntity):
             return None  # Return None if not numeric
 
     @property
-    def device_class(self):
-        """Return the device class of the sensor."""
-        # Use the device_class set in __init__ or fall back to dynamic detection
-        if hasattr(self, "_attr_device_class"):
-            return self._attr_device_class
-
-        periph_info = self.coordinator.data[self._periph_id]
-        value_type = periph_info.get("value_type")
-        unit = periph_info.get("unit")
-
-    @property
     def state_class(self):
         """Return the state class of the sensor."""
         # Text sensors should not have a state class
@@ -413,41 +389,6 @@ class EedomusSensor(EedomusEntity, SensorEntity):
         # For numeric sensors, we could add measurement state class
         # But for now, we'll keep it simple
         return None
-
-    @property
-    def native_unit_of_measurement(self):
-        """Return the unit of measurement."""
-        # Use the unit set in __init__ or fall back to dynamic detection
-        if hasattr(self, "_attr_native_unit_of_measurement"):
-            return self._attr_native_unit_of_measurement
-
-        unit = self.coordinator.data[self._periph_id].get("unit")
-        _LOGGER.debug(
-            "Sensor %s (periph_id=%s) unit_of_measurement: %s",
-            self.coordinator.data[self._periph_id].get("name", "unknown"),
-            self._periph_id,
-            unit,
-        )
-
-        # If unit is None, use default unit based on device_class
-        if unit is None:
-            device_class = self.device_class
-            if device_class in DEVICE_CLASS_UNITS:
-                return DEVICE_CLASS_UNITS[device_class]
-            else:
-                _LOGGER.warning(
-                    "Missing unit of measurement for sensor %s (periph_id=%s, device_class=%s)",
-                    self.coordinator.data[self._periph_id].get("name", "unknown"),
-                    self._periph_id,
-                    device_class,
-                )
-                return None
-
-        # Normalize unit for 'illuminance' device_class
-        if self.device_class == "illuminance" and unit == "Lux":
-            return "lx"
-
-        return unit
 
     @property
     def extra_state_attributes(self):
