@@ -42,10 +42,18 @@ jobs:
       run: |
         cd custom_components/eedomus
         python3 -c "import json; manifest = json.load(open('manifest.json')); 
-        required = ['domain', 'name', 'version', 'documentation', 'issue_tracker', 'category', 'requirements'];
+        required = ['domain', 'name', 'version', 'documentation', 'issue_tracker', 'codeowners', 'requirements'];
         missing = [f for f in required if f not in manifest];
         assert not missing, f'Missing fields: {missing}';
         print('✅ Manifest.json is valid')"
+
+    - name: Check hacs.json
+      run: |
+        test -f hacs.json && echo "✅ hacs.json present"
+        python3 -c "import json; hacs = json.load(open('hacs.json'));
+        missing = [f for f in ['name', 'homeassistant'] if not hacs.get(f)];
+        assert not missing, f'Missing fields: {missing}';
+        print('✅ hacs.json is valid')"
     
     - name: Check Python syntax
       run: |
