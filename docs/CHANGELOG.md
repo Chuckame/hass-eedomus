@@ -32,6 +32,22 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
   configured box (only the first one was)
 - Push-only mode (API Eedomus disabled) no longer fails to set the
   platforms up; enabling the API again brings the same entities back
+- Devices: the room of the eedomus peripheral becomes the suggested area of
+  a new device (Home Assistant does not move the existing ones), and the
+  manufacturer and model are the real ones of the Z-Wave or Zigbee module,
+  instead of "Eedomus" and the usage. Z-Wave modules are named by a table
+  derived from the [Z-Wave JS](https://github.com/zwave-js/zwave-js) device
+  database (MIT); both fields stay empty for an unknown module or a virtual
+  peripheral
+- Sensors use the unit the box reports, with a device class that matches
+  it: illuminance, pressure, CO2 and others had no unit, and every
+  consumption meter (usage 26) was an energy in Wh even when the box
+  measures a power in W. Home Assistant shows the new unit at once;
+  imported statistics follow at the next import of their history
+- One battery sensor per device instead of one per channel: the one of the
+  parent peripheral, or else of its first child with a battery level. The
+  redundant ones are removed: automations and dashboards that use them must
+  be updated
 - A failed first refresh no longer leaves a history import worker running
 - No runtime requirement of our own any more: `aiohttp`, `requests` and
   `yarl` are gone from the manifest (Home Assistant supplies `aiohttp`,

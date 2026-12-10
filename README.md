@@ -279,6 +279,17 @@ New entities get an ID based on the eedomus API code of the peripheral, which su
 
 The displayed name is still the eedomus one. Entities that already exist keep their ID. To rename them, tick **Rename existing entity IDs** in the options: their history and statistics follow, but **automations, scripts and dashboards that use the old IDs are not rewritten**. The log lists every rename (`custom_components.eedomus.entity_ids`, level `info`), and every entity that could not be renamed because its new ID is already taken.
 
+### Devices, units and batteries
+
+The integration uses the metadata the box returns:
+
+- **Area**: a new device is placed in the area named after its eedomus room. Devices that already exist are not moved.
+- **Manufacturer and model**: those of the Z-Wave or Zigbee module; left empty for an unknown module or a virtual peripheral.
+- **Unit**: the one set on the box (e.g. `W` or `kWh` for a consumption meter); the default one of the mapping when the box has none.
+- **Battery**: one sensor per device, even if the module has several channels.
+
+Z-Wave modules are named by a table derived from the device database of [Z-Wave JS](https://github.com/zwave-js/zwave-js), Copyright (c) 2018-2024 AlCalzone, [MIT license](custom_components/eedomus/zwave_models.LICENSE). `scripts/zwave/generate_zwave_models.py` updates it.
+
 ## Multi-box
 
 You can install several instances of the integration, one per eedomus box (e.g. a house and a secondary residence). Each instance:
