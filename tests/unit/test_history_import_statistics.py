@@ -159,6 +159,27 @@ async def test_nominal_chunk_calls_async_import_statistics(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_entity_renamed_during_the_import(monkeypatch):
+    """A rename while the database is queried: the new ID gets the points."""
+    unique_id = f"{ENTRY_ID}_{PERIPH_ID}"
+    fake_registry(monkeypatch, [("eedomus", unique_id, ENTITY_ID)])
+    coordinator = make_coordinator()
+    rec_stats = configure_statistics(coordinator)
+    new_id = f"sensor.eedomus_{PERIPH_ID}"
+
+    def _query(*args):
+        fake_registry(monkeypatch, [("eedomus", unique_id, new_id)])
+        return {}
+
+    monkeypatch.setattr(rec_stats, "statistics_during_period", _query)
+
+    assert await coordinator.async_import_history_chunk(PERIPH_ID, CHUNK) == 1
+
+    _, metadata, _ = rec_stats.async_import_statistics.call_args.args
+    assert metadata["statistic_id"] == new_id
+
+
+@pytest.mark.asyncio
 async def test_no_exact_entity_skips_import(monkeypatch, caplog):
     """No exact registry match: skipped with a warning, nothing written.
 
