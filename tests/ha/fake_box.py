@@ -94,6 +94,10 @@ def default_peripherals() -> list[dict[str, Any]]:
             "last_value_text": "Off",
             "values": _values(("0", "Off"), ("100", "On")),
             "NODE": "11",
+            # A module missing from the Z-Wave table
+            "MANUFACTURER_ID": "65535",
+            "PRODUCT_TYPE_ID": "1",
+            "PRODUCT_ID": "1",
             "BASIC": "4",
             "GENERIC": "16",
             "SPECIFIC": "1",
@@ -142,6 +146,10 @@ def default_peripherals() -> list[dict[str, Any]]:
             "last_value_text": "Off",
             "values": _values(("0", "Off"), ("100", "On")),
             "NODE": "13",
+            # Fibaro FGS-221
+            "MANUFACTURER_ID": "271",
+            "PRODUCT_TYPE_ID": "512",
+            "PRODUCT_ID": "4106",
             "BASIC": "4",
             "GENERIC": "16",
             "SPECIFIC": "1",
@@ -160,6 +168,9 @@ def default_peripherals() -> list[dict[str, Any]]:
             "last_value_text": "On",
             "values": _values(("0", "Off"), ("100", "On")),
             "NODE": "13",
+            "MANUFACTURER_ID": "",
+            "PRODUCT_TYPE_ID": "",
+            "PRODUCT_ID": "",
         },
         {
             "periph_id": MULTI_CHILD_2_ID,
@@ -173,6 +184,9 @@ def default_peripherals() -> list[dict[str, Any]]:
             "last_value_text": "Off",
             "values": _values(("0", "Off"), ("100", "On")),
             "NODE": "13",
+            "MANUFACTURER_ID": "",
+            "PRODUCT_TYPE_ID": "",
+            "PRODUCT_ID": "",
         },
         # Battery-powered motion detector
         {
