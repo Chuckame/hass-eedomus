@@ -32,10 +32,11 @@ RUNTIME_DEFAULTS = {
     "relays_as_switch": False,
     "force_light": [],
     "force_switch": [],
+    "ignored_peripherals": [],
     "auto_cleanup": True,
 }
 # Multiple selectors have no default: it would come back once cleared
-SELECTORS = {"force_light", "force_switch"}
+SELECTORS = {"force_light", "force_switch", "ignored_peripherals"}
 # The form also has an action: always unticked, never stored
 FORM_DEFAULTS = {k: v for k, v in RUNTIME_DEFAULTS.items() if k not in SELECTORS} | {
     "rename_entity_ids": False

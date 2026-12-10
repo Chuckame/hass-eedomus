@@ -20,6 +20,7 @@ from .const import (
     CONF_ENABLE_SET_VALUE_RETRY,
     CONF_HISTORY_PERIPHERALS_PER_SCAN,
     CONF_HISTORY_RETRY_DELAY,
+    CONF_IGNORED_PERIPHERALS,
     CONF_PHP_FALLBACK_ENABLED,
     DEFAULT_ENABLE_SET_VALUE_RETRY,
     DEFAULT_HISTORY_PERIPHERALS_PER_SCAN,
@@ -29,9 +30,20 @@ from .const import (
     DOMAIN,
 )
 from .eedomus_client import is_auth_error
-from .entity import _get_config_value, get_entry_prefix, map_device_to_ha_entity
+from .entity import (
+    _get_config_value,
+    get_coordinator_entry_id,
+    get_entry_prefix,
+    map_device_to_ha_entity,
+    periph_id_sort_key,
+)
 from .light_or_switch import apply_light_or_switch
 from .log import box_log_context, get_logger, resolve_box_tag
+from .mapping_registry import (
+    get_mapping_registry,
+    prune_mapping_registry_objects,
+    register_device_mapping,
+)
 from .peripheral_cleanup import async_auto_cleanup, present_periph_ids
 
 _LOGGER = get_logger(__name__)
@@ -106,6 +118,14 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         self._full_refresh_needed = True
         self._all_peripherals = {}
         self._dynamic_peripherals = {}
+        # Peripherals the user keeps out of Home Assistant. Read once: changing
+        # the option reloads the entry.
+        entry = getattr(self, "config_entry", None)
+        self.ignored_peripherals: frozenset[str] = frozenset(
+            _get_config_value(entry, CONF_IGNORED_PERIPHERALS, ()) if entry else ()
+        )
+        # What the box says about them: for the options form and the mapping
+        self.ignored_data: dict[str, dict] = {}
         # AD-3: backfill-eligible peripherals (sensor entity with a
         # numerically resolvable value). The queue is derived from this
         # set, not from _dynamic_peripherals.
@@ -215,6 +235,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # CAP-5: reload the persisted backfill control state (ignored /
         # paused / global pause) before any drain can run.
         await self._load_backfill_persistence()
+        # The history sensors are created from the import state
+        await self.async_forget_peripherals(self.ignored_peripherals)
 
         # Perform initial full data retrieval including peripherals list and value list
         try:
@@ -310,6 +332,9 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 peripherals and peripherals_value_list and peripherals_caract
             ),
         )
+
+        # Phase 5: only now, as the mapping looks at the parents and children
+        self._drop_ignored_peripherals(aggregated_data, parent_child_relations)
 
         # Size logs
         _LOGGER.info(
@@ -491,6 +516,43 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         self._ensure_backfill_worker()
 
         # No need to call super().async_config_entry_first_refresh() as we've already loaded the data
+
+    def _drop_ignored_peripherals(self, data: dict, children: dict) -> None:
+        """Take the peripherals ignored by the user out of the mapped data."""
+        ignored = self.ignored_peripherals
+        entry_id = get_coordinator_entry_id(self)
+        for periph_id in ignored & set(data):
+            self.ignored_data[periph_id] = data.pop(periph_id)
+        prune_mapping_registry_objects(
+            [
+                mapping
+                for mapping in get_mapping_registry()
+                if mapping["entry_id"] == entry_id and mapping["periph_id"] in ignored
+            ]
+        )
+
+        for periph_id, periph in data.items():
+            if periph.get("ha_entity") != "light" or "rgbw" not in (
+                periph.get("ha_subtype") or ""
+            ):
+                continue
+            # The color is that of the first four children (see light.py): the
+            # light must not take another one for the one that is ignored.
+            channels = sorted(children.get(periph_id, ()), key=periph_id_sort_key)[:4]
+            if not ignored.intersection(channels):
+                continue
+            _LOGGER.warning(
+                "RGBW light %s (%s) has no color: some of its channels are ignored",
+                periph.get("name"),
+                periph_id,
+            )
+            periph.update(
+                ha_subtype="dimmable",
+                justification="RGBW light whose channels are ignored by the user",
+            )
+            register_device_mapping(
+                periph, periph.get("name", ""), periph_id, periph, entry_id
+            )
 
     async def _async_update_data(self):
         """Fetch data from eedomus API, tagging every line with the box.
@@ -986,6 +1048,11 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         all_periph_ids = set(peripherals_caract_dict.keys())
 
         for periph_id in all_periph_ids:
+            if periph_id in self.ignored_peripherals:
+                self.ignored_data.setdefault(periph_id, {}).update(
+                    peripherals_caract_dict[periph_id]
+                )
+                continue
             if periph_id not in aggregated_data:
                 _LOGGER.warning(
                     "This periph_id is unknown %s, please do a reload", periph_id
@@ -1161,7 +1228,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             if self.data and periph_id in self.data:
                 self.data[periph_id].update(periph_data)
                 processed_devices += 1
-            else:
+            elif periph_id not in self.ignored_peripherals:
                 _LOGGER.warning(
                     "Cannot update peripheral data: data not available for %s",
                     periph_id,
@@ -1298,6 +1365,10 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
     def get_all_peripherals(self):
         """Return all peripherals (for entity setup)."""
         return self._all_peripherals
+
+    def get_box_peripherals(self):
+        """Return all peripherals, even ignored: what a mapping may look at."""
+        return {**self._all_peripherals, **self.ignored_data}
 
     def _parse_box_system_value(self, value) -> float | None:
         """Tolerantly parse a box system periph value (CAP-9).

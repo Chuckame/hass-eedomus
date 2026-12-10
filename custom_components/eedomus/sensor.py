@@ -267,8 +267,8 @@ class EedomusSensor(EedomusEntity, SensorEntity):
 
         periph_data = self._get_periph_data()
         all_devices = (
-            self.coordinator._all_peripherals
-            if hasattr(self.coordinator, "_all_peripherals")
+            self.coordinator.get_box_peripherals()
+            if hasattr(self.coordinator, "get_box_peripherals")
             else {}
         )
         device_mapping = (

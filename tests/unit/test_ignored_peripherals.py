@@ -1,0 +1,133 @@
+"""Unit tests of the peripherals ignored by the user, in the coordinator."""
+
+import asyncio
+import logging
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from custom_components.eedomus.coordinator import EedomusDataUpdateCoordinator
+from custom_components.eedomus.mapping_registry import (
+    clear_mapping_registry,
+    get_mapping_registry,
+    register_device_mapping,
+)
+
+pytestmark = pytest.mark.unit
+
+ENTRY_ID = "entry"
+LAMP = "9"
+CHANNELS = ("98", "99", "100", "101")  # in numeric order
+METER = "102"
+
+
+@pytest.fixture(autouse=True)
+def registry():
+    clear_mapping_registry()
+    yield
+    clear_mapping_registry()
+
+
+def _coordinator(*ignored):
+    coordinator = EedomusDataUpdateCoordinator(hass=MagicMock(), client=AsyncMock())
+    coordinator.config_entry = SimpleNamespace(entry_id=ENTRY_ID)
+    coordinator.ignored_peripherals = frozenset(ignored)
+    return coordinator
+
+
+def _strip():
+    """Return a RGBW light with a meter, and its relations."""
+    data = {LAMP: {"name": "Strip", "ha_entity": "light", "ha_subtype": "rgbw"}}
+    for channel in CHANNELS:
+        data[channel] = {"ha_entity": "light", "ha_subtype": "brightness"}
+    data[METER] = {"ha_entity": "sensor", "ha_subtype": "energy"}
+    return data, {LAMP: [METER, *CHANNELS]}
+
+
+@pytest.mark.parametrize(
+    ("ignored", "subtype"),
+    [
+        ((), "rgbw"),
+        ((METER,), "rgbw"),
+        # Four children are left, but not the right ones
+        (("98",), "dimmable"),
+        (("101",), "dimmable"),
+        (CHANNELS, "dimmable"),
+    ],
+)
+def test_rgbw_light_with_ignored_children(ignored, subtype):
+    coordinator = _coordinator(*ignored)
+    data, children = _strip()
+
+    coordinator._drop_ignored_peripherals(data, children)
+
+    assert set(data) == {LAMP, METER, *CHANNELS} - set(ignored)
+    assert set(coordinator.ignored_data) == set(ignored)
+    assert data[LAMP]["ha_entity"] == "light"
+    assert data[LAMP]["ha_subtype"] == subtype
+    registered = [(m["periph_id"], m["ha_subtype"]) for m in get_mapping_registry()]
+    assert registered == ([] if subtype == "rgbw" else [(LAMP, "dimmable")])
+
+
+def test_ignored_rgbw_light():
+    """Its channels stay what they are."""
+    data, children = _strip()
+    expected = {key: dict(periph) for key, periph in data.items() if key != LAMP}
+
+    _coordinator(LAMP)._drop_ignored_peripherals(data, children)
+
+    assert data == expected
+
+
+def test_mapping_registry():
+    """Only the ignored peripherals of this box leave the registry."""
+    mapping = {"ha_entity": "light", "ha_subtype": ""}
+    for periph_id, entry_id in (("1", ENTRY_ID), ("2", ENTRY_ID), ("1", "other")):
+        register_device_mapping(mapping, "", periph_id, {}, entry_id)
+
+    _coordinator("1", "unknown")._drop_ignored_peripherals({"1": {}, "2": {}}, {})
+
+    assert [(m["periph_id"], m["entry_id"]) for m in get_mapping_registry()] == [
+        ("2", ENTRY_ID),
+        ("1", "other"),
+    ]
+
+
+@pytest.mark.parametrize("refresh", ["_async_full_refresh", "_async_partial_refresh"])
+def test_refresh(refresh, caplog):
+    """A refresh neither adds an ignored peripheral nor says it is unknown."""
+    coordinator = _coordinator("2")
+    coordinator.data = {"1": {"periph_id": "1", "ha_entity": "light"}}
+    coordinator._dynamic_peripherals = dict(coordinator.data)
+    body = [{"periph_id": i, "name": f"Name {i}"} for i in ("1", "2", "3")]
+    coordinator.client.get_periph_caract.return_value = {"success": 1, "body": body}
+    coordinator._async_full_data_retreive = AsyncMock(return_value=([], [], body))
+
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(getattr(coordinator, refresh)())
+
+    assert "2" not in coordinator.data
+    assert coordinator.data["1"]["name"] == "Name 1"
+    # The only warning is about the new peripheral
+    (warning,) = [record.getMessage() for record in caplog.records]
+    assert "3" in warning
+
+
+def test_full_refresh_keeps_the_names_of_the_form():
+    coordinator = _coordinator("2")
+    coordinator.data = {}
+    coordinator.ignored_data = {"2": {"name": "Old", "room_name": "Attic"}}
+    coordinator._async_full_data_retreive = AsyncMock(
+        return_value=([], [], [{"periph_id": "2", "name": "New"}])
+    )
+
+    asyncio.run(coordinator._async_full_refresh())
+
+    assert coordinator.ignored_data["2"] == {
+        "periph_id": "2",
+        "name": "New",
+        "room_name": "Attic",
+    }
+    assert coordinator.data == {}
+    assert set(coordinator.get_box_peripherals()) == {"2"}

@@ -187,6 +187,7 @@
           "relays_as_switch": "Exposer les lumières tout ou rien en interrupteurs",
           "force_light": "Toujours exposer en lumière",
           "force_switch": "Toujours exposer en interrupteur",
+          "ignored_peripherals": "Périphériques à ignorer",
           "auto_cleanup": "Retirer les périphériques supprimés sur la box",
           "rename_entity_ids": "Renommer les identifiants d'entité existants en eedomus_[code API]"
         },
@@ -194,6 +195,7 @@
           "relays_as_switch": "Les lumières qui ne savent pas varier (relais tout ou rien) deviennent des interrupteurs ; les variateurs et les lumières RGBW restent des lumières. Le nom, la pièce et les autres personnalisations des entités sont conservés, mais leur identifiant passe de light.* à switch.* et leur historique repart de zéro : les automatisations, scripts et tableaux de bord qui les utilisent ne sont pas réécrits, et les appels aux services light.* doivent passer à switch.*. Décocher la case annule le changement.",
           "force_light": "Ces périphériques sont des lumières quoi que dise l'option ci-dessus. Les automatisations qui appellent les services switch.* sur eux doivent passer à light.*.",
           "force_switch": "Ces périphériques sont des interrupteurs quoi que dise l'option ci-dessus, même s'ils savent varier. Les automatisations qui appellent les services light.* sur eux doivent passer à switch.*.",
+          "ignored_peripherals": "Ces périphériques restent hors de Home Assistant : aucune entité, aucun import d'historique. Ceux qui s'y trouvent déjà en sont retirés, avec leur appareil, à la validation du formulaire ; désélectionnez-les pour les retrouver. Rien n'est jamais supprimé sur la box. Ce qui s'appuie sur un périphérique ignoré s'en passe : une lumière RGBW n'a plus de couleur si l'un de ses canaux est ignoré.",
           "auto_cleanup": "Quand un périphérique est supprimé sur la box eedomus, ses entités et son appareil sont retirés de Home Assistant. Rien n'est jamais supprimé sur la box. Par sécurité, rien n'est retiré si plus de 30 % des périphériques manquent d'un coup.",
           "rename_entity_ids": "Action ponctuelle, exécutée à la validation du formulaire. Les entités de cette box reçoivent un identifiant basé sur leur code API eedomus, qui ne dépend pas du nom du périphérique. L'historique et les statistiques sont conservés. Attention : les automatisations, scripts et tableaux de bord qui utilisent les anciens identifiants ne sont pas réécrits, vous devez les mettre à jour vous-même."
         }

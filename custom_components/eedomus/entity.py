@@ -1028,7 +1028,8 @@ def map_device_to_ha_entity(
         )
         _LOGGER.error("❌ Device data: %s", device_data)
 
-    _LOGGER.warning(
+    ignored = periph_id in getattr(coordinator, "ignored_peripherals", ())
+    (_LOGGER.debug if ignored else _LOGGER.warning)(
         "❓ Unknown device: %s (%s) → %s:%s. Data: %s",
         periph_name,
         periph_id,
