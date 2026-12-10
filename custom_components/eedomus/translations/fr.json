@@ -35,6 +35,29 @@
           "php_fallback_timeout": "Délai du repli PHP (secondes)"
         }
       },
+      "reconfigure": {
+        "title": "Reconfigurer eedomus",
+        "description": "Modifiez la connexion de Home Assistant à la box eedomus. Les entités, leur historique et leurs identifiants sont conservés.",
+        "data": {
+          "api_host": "Adresse IP de la box eedomus",
+          "history_api_host": "Hôte API historique (vide = cloud eedomus)",
+          "api_user": "Utilisateur API",
+          "api_secret": "Clé secrète API",
+          "api_eedomus": "Activer le mode API Eedomus (connexion directe)",
+          "enable_api_proxy": "Activer le mode proxy API"
+        },
+        "data_description": {
+          "api_secret": "Laissez vide pour conserver la clé secrète actuelle."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Authentification eedomus",
+        "description": "La box eedomus a refusé les identifiants API. Saisissez les identifiants actuels, affichés dans les réglages de la box.",
+        "data": {
+          "api_user": "Utilisateur API",
+          "api_secret": "Clé secrète API"
+        }
+      },
       "uninstall": {
         "title": "Désinstaller eedomus",
         "description": "⚠️ ATTENTION : cette action va supprimer l'intégration eedomus et, si vous le demandez, toutes les entités associées. Elle est irréversible. Vérifiez que vous disposez d'une sauvegarde de votre configuration.",
@@ -57,7 +80,12 @@
       "invalid_min_request_delay": "Le délai minimal entre les requêtes doit être compris entre 0,1 et 5,0 secondes",
       "missing_api_user": "L'utilisateur API est requis quand le mode API Eedomus est activé",
       "missing_api_secret": "La clé secrète API est requise quand le mode API Eedomus est activé",
-      "no_mode_enabled": "Au moins un mode de connexion (API Eedomus ou API Proxy) doit être activé"
+      "no_mode_enabled": "Au moins un mode de connexion (API Eedomus ou API Proxy) doit être activé",
+      "different_box": "Ce n'est pas la box eedomus de cette entrée : aucun de ses périphériques connus n'a été trouvé. Pour ajouter une autre box, ajoutez à nouveau l'intégration."
+    },
+    "abort": {
+      "reconfigure_successful": "La configuration eedomus a été mise à jour",
+      "reauth_successful": "Les identifiants eedomus ont été mis à jour"
     }
   },
   "errors": {

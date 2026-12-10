@@ -35,6 +35,29 @@
           "php_fallback_timeout": "PHP fallback timeout (seconds)"
         }
       },
+      "reconfigure": {
+        "title": "Reconfigure eedomus",
+        "description": "Change how Home Assistant connects to the eedomus box. Entities, their history and their identifiers are kept.",
+        "data": {
+          "api_host": "Eedomus box IP address",
+          "history_api_host": "History API host override (empty = eedomus cloud)",
+          "api_user": "API username",
+          "api_secret": "API secret key",
+          "api_eedomus": "Enable API Eedomus mode (direct connection)",
+          "enable_api_proxy": "Enable API proxy mode"
+        },
+        "data_description": {
+          "api_secret": "Leave empty to keep the current secret key."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Eedomus authentication",
+        "description": "The eedomus box rejected the API credentials. Enter the current ones, shown in the settings of the box.",
+        "data": {
+          "api_user": "API username",
+          "api_secret": "API secret key"
+        }
+      },
       "uninstall": {
         "title": "Uninstall eedomus",
         "description": "⚠️ WARNING: This will remove the eedomus integration and optionally delete all associated entities. This action cannot be undone. Make sure you have a backup of your configuration.",
@@ -57,7 +80,12 @@
       "invalid_min_request_delay": "Minimum delay between requests must be between 0.1 and 5.0 seconds",
       "missing_api_user": "API user is required when API Eedomus mode is enabled",
       "missing_api_secret": "API secret is required when API Eedomus mode is enabled",
-      "no_mode_enabled": "At least one connection mode (API Eedomus or API Proxy) must be enabled"
+      "no_mode_enabled": "At least one connection mode (API Eedomus or API Proxy) must be enabled",
+      "different_box": "This is not the eedomus box of this entry: none of its known peripherals was found. To add another box, add the integration again."
+    },
+    "abort": {
+      "reconfigure_successful": "The eedomus configuration has been updated",
+      "reauth_successful": "The eedomus credentials have been updated"
     }
   },
   "errors": {

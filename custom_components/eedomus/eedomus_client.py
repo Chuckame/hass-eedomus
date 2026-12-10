@@ -54,6 +54,18 @@ EEDOMUS_ERROR_CODES = {
 HISTORY_API_URL = "https://api.eedomus.com"
 
 
+def is_auth_error(response: Any) -> bool:
+    """Whether a fetch_data response is an explicit rejection of the credentials.
+
+    error_code is only ever read from the JSON body of a success=0 answer;
+    timeouts, connection errors and invalid answers never carry one.
+    """
+    return isinstance(response, dict) and (
+        str(response.get("error_code")) == "1"
+        or response.get("http_status") in (401, 403)
+    )
+
+
 class EedomusClient:
     """Client for interacting with eedomus API with proper encoding handling."""
 

@@ -69,6 +69,12 @@ def _install_homeassistant_stubs():
     # cv.Invalid must exist: config_manager catches (vol.Invalid, cv.Invalid)
     ha_cv.Invalid = type("Invalid", (Exception,), {})
 
+    # homeassistant.helpers.selector - form fields of the config flow
+    ha_selector = module("homeassistant.helpers.selector")
+    ha_selector.TextSelector = lambda config: str
+    ha_selector.TextSelectorConfig = dict
+    ha_selector.TextSelectorType = types.SimpleNamespace(PASSWORD="password")
+
     # homeassistant.helpers.entity
     ha_entity = module("homeassistant.helpers.entity")
     ha_entity.Entity = MagicMock
@@ -124,15 +130,16 @@ def _install_homeassistant_stubs():
     ha_ce.ConfigFlow = _StubConfigFlow
     ha_ce.OptionsFlow = object  # real base class hierarchy is irrelevant here
     ha_ce.STATE_LOADED = "loaded"
+    ha_ce.ConfigEntryState = types.SimpleNamespace(
+        LOADED="loaded", NOT_LOADED="not_loaded"
+    )
 
     # homeassistant.exceptions
     ha_exc = module("homeassistant.exceptions")
     ha_exc.ConfigEntryNotReady = type("ConfigEntryNotReady", (Exception,), {})
+    ha_exc.ConfigEntryAuthFailed = type("ConfigEntryAuthFailed", (Exception,), {})
 
     # HomeAssistantError subclasses used by services.py: the real classes
-    ha_ce.ConfigEntryState = types.SimpleNamespace(
-        LOADED="loaded", NOT_LOADED="not_loaded"
-    )
     # carry translation_domain/translation_key/translation_placeholders for
     # HA-native error localization (verified against HA 2026.9); the stubs
     # accept and drop the same kwargs so the raises stay testable.

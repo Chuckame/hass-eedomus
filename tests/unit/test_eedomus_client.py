@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.eedomus.eedomus_client import EedomusClient
+from custom_components.eedomus.eedomus_client import EedomusClient, is_auth_error
 
 pytestmark = pytest.mark.unit
 
@@ -133,6 +133,34 @@ class TestEedomusErrorHandling:
         result = client._handle_eedomus_error({"success": 0})
         assert result["success"] == 0
         assert result["error"] == "Unknown eedomus error"
+
+
+class TestAuthError:
+    """Only an explicit rejection by the box asks for new credentials."""
+
+    @pytest.mark.parametrize(
+        "error_code, expected",
+        [("1", True), (1, True), ("6", False), ("10", False), (None, False)],
+    )
+    def test_json_error_code(self, error_code, expected):
+        response = {"success": 0, "body": {"error_code": error_code}}
+        error = make_client()._handle_eedomus_error(response)
+        assert is_auth_error(error) is expected
+
+    @pytest.mark.parametrize(
+        "http_status, expected",
+        [(401, True), (403, True), (404, False), (408, False), (500, False)],
+    )
+    def test_http_status(self, http_status, expected):
+        error = make_client()._format_error_response("Boom", http_status=http_status)
+        assert is_auth_error(error) is expected
+
+    def test_other_answers(self):
+        assert is_auth_error({"success": 1, "body": []}) is False
+        assert is_auth_error(None) is False
+        # An invalid answer is not interpreted, whatever it contains
+        error = make_client()._format_error_response("Boom", '{"error_code": "1"}')
+        assert is_auth_error(error) is False
 
 
 class TestSetPeriphValue:
