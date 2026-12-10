@@ -40,16 +40,46 @@ _OBJECT_ID_RULES = (
 _RENAME_TIMEOUT = 10
 
 
-def suggest_object_id(domain: str, unique_id: str, entry_id: str) -> str | None:
-    """Return the object id of a peripheral's entity, None to leave it alone."""
+def _parse_unique_id(
+    domain: str, unique_id: str, entry_id: str
+) -> tuple[str, str] | None:
+    """Return the periph_id and the object id suffix of a peripheral's entity."""
     prefix = f"{entry_id}_"
     if not isinstance(unique_id, str) or not unique_id.startswith(prefix):
         return None
     key = unique_id.removeprefix(prefix)
     for rule_domain, pattern, suffix in _OBJECT_ID_RULES:
         if rule_domain in (None, domain) and (match := pattern.fullmatch(key)):
-            return f"eedomus_{match[1]}{suffix}"
+            return match[1], suffix
     return None
+
+
+def suggest_object_id(domain: str, unique_id: str, entry_id: str) -> str | None:
+    """Return the object id of a peripheral's entity, None to leave it alone."""
+    parsed = _parse_unique_id(domain, unique_id, entry_id)
+    return f"eedomus_{parsed[0]}{parsed[1]}" if parsed else None
+
+
+def entity_periph_id(entity, entry_id: str) -> str | None:
+    """Return the periph_id of an entity registry entry, None if it has none."""
+    if entity.platform != DOMAIN:
+        return None
+    parsed = _parse_unique_id(entity.domain, entity.unique_id, entry_id)
+    return parsed[0] if parsed else None
+
+
+def device_periph_id(device, entry_id: str) -> str | None:
+    """Return the periph_id of a device registry entry, None if it has none.
+
+    The devices of the box itself (eedomus_box_...) have none.
+    """
+    keys = [
+        identifier[1] for identifier in device.identifiers if identifier[0] == DOMAIN
+    ]
+    if len(keys) != 1:
+        return None
+    match = re.fullmatch(rf"{re.escape(entry_id)}_([0-9]+)", keys[0])
+    return match[1] if match else None
 
 
 class PeriphEntityIdMixin:
