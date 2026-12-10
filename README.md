@@ -256,6 +256,7 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `relays_as_switch` | boolean | `false` | Expose the lights that cannot dim as switches (see below) |
 | `force_light` | list | - | Peripherals always exposed as lights |
 | `force_switch` | list | - | Peripherals always exposed as switches |
+| `auto_cleanup` | boolean | `true` | Remove from Home Assistant the peripherals deleted on the box (see below) |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
 
 Recommended `scan_interval`: 30-60s for testing, 300s (default) for production, 600-900s for large installations.
@@ -289,6 +290,13 @@ The integration uses the metadata the box returns:
 - **Battery**: one sensor per device, even if the module has several channels.
 
 Z-Wave modules are named by a table derived from the device database of [Z-Wave JS](https://github.com/zwave-js/zwave-js), Copyright (c) 2018-2024 AlCalzone, [MIT license](custom_components/eedomus/zwave_models.LICENSE). `scripts/zwave/generate_zwave_models.py` updates it.
+### Deleted peripherals
+
+The box is the source of truth: a peripheral deleted on the box is removed from Home Assistant (entities, device, history import state) at the next full refresh, or at startup. Nothing is ever deleted on the box. Each removal is logged (`custom_components.eedomus.peripheral_cleanup`, level `info`). A peripheral that comes back on the box is created again when the integration is reloaded.
+
+As a safeguard, nothing is removed when the box does not answer properly, or when more than 30% of the peripherals are missing at once: a warning is logged instead. If you did delete that many, delete their devices from Home Assistant: their page has a **Delete** button, which only works for peripherals that are no longer on the box.
+
+The `auto_cleanup` option turns this off.
 
 ## Multi-box
 
