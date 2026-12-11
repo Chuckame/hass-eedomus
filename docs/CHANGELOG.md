@@ -46,7 +46,12 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
   seconds (less is refused). The rest (names, rooms, value lists,
   batteries, new and deleted peripherals) is read about every 10 minutes,
   at startup and by the `eedomus.refresh` service; the timing and volume
-  sensors of the box follow these full refreshes
+  sensors of the box follow these full refreshes, and the charts of the
+  Supervision tab record one poll per minute at most
+- A poll that fails no longer makes every entity unavailable: the polls
+  have to fail for 30 seconds. An outage is logged when it starts and when
+  it ends instead of at each poll, and new credentials are only asked when
+  a full refresh is rejected
 - New webhook, one per box, that a rule of the box calls when a peripheral
   changes: `GET` or `POST`, with `periph_id` and an optional `value`. Its
   URL, which holds a secret, is shown in the options form. Local calls
@@ -55,7 +60,10 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 - The options of a select, the rooms and the battery levels follow the box:
   a full refresh used to drop them
 - Thermostats follow the box: their state was only read at startup and
-  after a command
+  after a command. Their mode comes from the text of the value on the box
+  ("Arrêt", "Marche", "Confort"...) and is left alone when that text does
+  not tell it; only the value of a temperature setpoint (usage 15) is taken
+  as a target temperature
 - The refreshes requested through `/api/eedomus/webhook` show up at once
   instead of at the next poll
 - Fixed the errors logged at each refresh when every peripheral is ignored

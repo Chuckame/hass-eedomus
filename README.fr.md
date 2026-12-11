@@ -102,6 +102,8 @@ Chaque interrogation est une seule requête à la box, qui lit la valeur de tous
 
 Les requêtes sont espacées d'au moins 0,6 s, toutes box confondues : avec plusieurs box, ou une box qui met des secondes à répondre, préférez 10 à 30 secondes.
 
+Quand la box répond par une erreur ou est injoignable, les entités gardent leur état pendant 30 secondes avant de devenir indisponibles : une seule interrogation en échec ne change rien. Une réponse trop lente ne les rend jamais indisponibles.
+
 #### Webhook appelé par la box
 
 La box peut aussi signaler à Home Assistant qu'un périphérique vient de changer. Chaque box a son webhook, disponible en mode pull quand `enable_webhook` est activé ; **Configurer** affiche son URL, de la forme `http://<adresse de HA>:8123/api/webhook/<id>`.

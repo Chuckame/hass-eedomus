@@ -269,6 +269,8 @@ Each poll is a single request to the box that reads the value of every periphera
 
 Requests are at least 0.6 s apart, all boxes together: with several boxes, or a box that takes seconds to answer, prefer 10 to 30 seconds.
 
+When the box answers with an error or cannot be reached, the entities keep their state for 30 seconds before they become unavailable: a single failed poll changes nothing. An answer that takes too long never makes them unavailable.
+
 #### Webhook called by the box
 
 The box can also tell Home Assistant that a peripheral has just changed. Each box has its own webhook, available in pull mode when `enable_webhook` is on; **Configure** shows its URL, such as `http://<HA address>:8123/api/webhook/<id>`.
