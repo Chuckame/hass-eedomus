@@ -43,6 +43,17 @@ def test_entry_peripherals():
     assert entry_peripherals(hass, ENTRY, ("light", "switch")) == {"1": data["1"]}
 
 
+def test_all_the_peripherals():
+    """Without domains, the ignored and the unmapped ones are there too."""
+    coordinator = SimpleNamespace(
+        data={"1": {"ha_entity": "light"}, "2": {}, "success": 1},
+        ignored_data={"3": {"name": "Ignored"}},
+    )
+    hass = SimpleNamespace(data={DOMAIN: {"entry": {COORDINATOR: coordinator}}})
+    assert set(entry_peripherals(hass, ENTRY)) == {"1", "2", "3"}
+    assert set(entry_peripherals(hass, ENTRY, ("light",))) == {"1"}
+
+
 @pytest.mark.parametrize(
     "data",
     [
@@ -55,3 +66,4 @@ def test_entry_peripherals():
 )
 def test_entry_peripherals_without_data(data):
     assert entry_peripherals(SimpleNamespace(data=data), ENTRY, ("light",)) == {}
+    assert entry_peripherals(SimpleNamespace(data=data), ENTRY) == {}

@@ -489,7 +489,11 @@ class TestForm:
             str(field): field.description["suggested_value"]
             for field in result["data_schema"].schema
             if field.description
-        } == {"force_light": [RELAY_ID, DIMMER_ID], "force_switch": [RELAY_ID]}
+        } == {
+            "force_light": [RELAY_ID, DIMMER_ID],
+            "force_switch": [RELAY_ID],
+            "ignored_peripherals": [],
+        }
         assert "force_light" not in init_integration.options
 
         result = await hass.config_entries.options.async_configure(

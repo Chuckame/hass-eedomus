@@ -1,4 +1,4 @@
-"""Removal of the peripherals that no longer exist on the eedomus box.
+"""Removal of the peripherals deleted on the eedomus box, or ignored by the user.
 
 One way only: the box is the source of truth, nothing is ever deleted on it.
 
@@ -15,6 +15,7 @@ from typing import Any, NamedTuple
 
 from .const import CONF_AUTO_CLEANUP, COORDINATOR, DEFAULT_AUTO_CLEANUP, DOMAIN
 from .entity import _get_config_value
+from .entity import device_periph_id as hosting_periph_id
 from .entity_ids import device_periph_id, entity_periph_id
 from .log import box_log_context, get_logger, resolve_box_tag
 
@@ -126,7 +127,8 @@ async def _async_auto_cleanup(hass, entry, coordinator) -> None:
     listed = coordinator.fetched_periph_ids
     if listed is None:
         return
-    known = registered_periph_ids(hass, entry)
+    # An ignored peripheral may still have a device, with kept children on it
+    known = registered_periph_ids(hass, entry) - coordinator.ignored_peripherals
     decision = decide_cleanup(known, listed)
     if decision.refused and decision.refused != coordinator.refused_cleanup:
         _LOGGER.warning(
@@ -153,6 +155,36 @@ async def _async_auto_cleanup(hass, entry, coordinator) -> None:
         await async_remove_peripherals(hass, entry, remove)
 
 
+async def async_remove_ignored(hass, entry, coordinator) -> None:
+    """Remove the peripherals ignored by the user, at setup; never raises."""
+    with box_log_context(resolve_box_tag(entry)):
+        try:
+            await async_remove_peripherals(hass, entry, coordinator.ignored_peripherals)
+            _remove_empty_child_devices(hass, entry, coordinator.data)
+        except Exception:
+            _LOGGER.exception("Failed to remove the ignored peripherals")
+
+
+def _remove_empty_child_devices(hass, entry, data: dict) -> None:
+    """Remove the devices children had while their parent was ignored."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    device_registry = dr.async_get(hass)
+    for device in list(
+        dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+    ):
+        periph_id = device_periph_id(device, entry.entry_id)
+        if (
+            periph_id in data
+            and hosting_periph_id(data, periph_id) != periph_id
+            and not er.async_entries_for_device(
+                er.async_get(hass), device.id, include_disabled_entities=True
+            )
+        ):
+            device_registry.async_remove_device(device.id)
+
+
 async def async_remove_peripherals(
     hass, entry, periph_ids: Iterable[str]
 ) -> frozenset[str]:
@@ -173,7 +205,7 @@ async def async_remove_peripherals(
     entity_registry = er.async_get(hass)
     device_registry = dr.async_get(hass)
     coordinator = _get_coordinator(hass, entry)
-    data = (coordinator.data if coordinator else None) or {}
+    data = coordinator.get_box_peripherals() if coordinator else {}
     removed: dict[str, str | None] = {}
 
     for entity in list(

@@ -22,7 +22,8 @@ async def async_setup_entry(
 
     all_peripherals = coordinator.get_all_peripherals()
     parent_to_children = {}
-    for periph_id, periph in all_peripherals.items():
+    # Ignoring children must not change what their parent is
+    for periph in coordinator.get_box_peripherals().values():
         if periph.get("parent_periph_id"):
             parent_id = periph["parent_periph_id"]
             if parent_id not in parent_to_children:

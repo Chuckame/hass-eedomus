@@ -27,6 +27,7 @@ from .const import (
     CONF_FORCE_SWITCH,
     CONF_HISTORY_PERIPHERALS_PER_SCAN,
     CONF_HTTP_REQUEST_TIMEOUT,
+    CONF_IGNORED_PERIPHERALS,
     CONF_PHP_FALLBACK_ENABLED,
     CONF_PHP_FALLBACK_SCRIPT_NAME,
     CONF_PHP_FALLBACK_TIMEOUT,
@@ -84,6 +85,7 @@ _OPTION_DEFAULTS = {
     CONF_RELAYS_AS_SWITCH: False,
     CONF_FORCE_LIGHT: [],
     CONF_FORCE_SWITCH: [],
+    CONF_IGNORED_PERIPHERALS: [],
     CONF_AUTO_CLEANUP: DEFAULT_AUTO_CLEANUP,
 }
 
@@ -172,6 +174,7 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                 **current,
                 CONF_FORCE_LIGHT: [],
                 CONF_FORCE_SWITCH: [],
+                CONF_IGNORED_PERIPHERALS: [],
                 **user_input,
             }
             if set(current[CONF_FORCE_LIGHT]) & set(current[CONF_FORCE_SWITCH]):
@@ -188,6 +191,7 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
 
         peripherals = entry_peripherals(self.hass, self._config_entry, LIGHT_OR_SWITCH)
         lights, switches = current[CONF_FORCE_LIGHT], current[CONF_FORCE_SWITCH]
+        ignored = current[CONF_IGNORED_PERIPHERALS]
 
         # Show comprehensive options form
         return self.async_show_form(
@@ -251,6 +255,12 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_FORCE_SWITCH, description={"suggested_value": switches}
                     ): peripheral_selector(peripherals, switches),
+                    vol.Optional(
+                        CONF_IGNORED_PERIPHERALS,
+                        description={"suggested_value": ignored},
+                    ): peripheral_selector(
+                        entry_peripherals(self.hass, self._config_entry), ignored
+                    ),
                     vol.Optional(
                         CONF_AUTO_CLEANUP, default=current[CONF_AUTO_CLEANUP]
                     ): bool,

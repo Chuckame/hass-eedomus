@@ -14,17 +14,24 @@ from homeassistant.helpers.selector import (
 from .const import COORDINATOR, DOMAIN
 
 
-def entry_peripherals(hass, config_entry, domains: Iterable[str]) -> dict[str, dict]:
+def entry_peripherals(
+    hass, config_entry, domains: Iterable[str] | None = None
+) -> dict[str, dict]:
     """Return the peripherals of a config entry mapped to some domains.
 
-    Empty when the entry has no coordinator: setup failed, push-only mode.
+    Without domains: all those of the box, even the ignored ones. Empty when
+    the entry has no coordinator: setup failed, push-only mode.
     """
     entry_data = hass.data.get(DOMAIN, {}).get(config_entry.entry_id, {})
-    data = getattr(entry_data.get(COORDINATOR), "data", None) or {}
+    coordinator = entry_data.get(COORDINATOR)
+    data = getattr(coordinator, "data", None) or {}
+    if domains is None:
+        data = {**getattr(coordinator, "ignored_data", {}), **data}
     return {
         periph_id: periph
         for periph_id, periph in data.items()
-        if isinstance(periph, dict) and periph.get("ha_entity") in domains
+        if isinstance(periph, dict)
+        and (domains is None or periph.get("ha_entity") in domains)
     }
 
 

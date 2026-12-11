@@ -35,6 +35,12 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
   it off
 - The device of a peripheral that is no longer on the box can be deleted
   from its page in Home Assistant
+- New option `ignored_peripherals`: peripherals, selected one by one, to keep
+  out of Home Assistant. They get no entity and no history import, and what
+  already exists is removed when the options are saved; unselecting them
+  brings them back. Nothing is deleted on the box, and the entities of the
+  other peripherals do not change, except for an RGBW light, which loses its
+  color when one of its channels is ignored
 - Fixed a logging error when a full refresh found a new peripheral
 - The webhook and the API proxy follow a change of address of the box and
   of their options without restarting Home Assistant, and accept every

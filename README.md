@@ -256,6 +256,7 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `relays_as_switch` | boolean | `false` | Expose the lights that cannot dim as switches (see below) |
 | `force_light` | list | - | Peripherals always exposed as lights |
 | `force_switch` | list | - | Peripherals always exposed as switches |
+| `ignored_peripherals` | list | - | Peripherals kept out of Home Assistant (see below) |
 | `auto_cleanup` | boolean | `true` | Remove from Home Assistant the peripherals deleted on the box (see below) |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
 
@@ -298,6 +299,16 @@ The box is the source of truth: a peripheral deleted on the box is removed from 
 As a safeguard, nothing is removed when the box does not answer properly, or when more than 30% of the peripherals are missing at once: a warning is logged instead. If you did delete that many, reload the integration, then delete their devices (or entities) from Home Assistant: the device page has a **Delete** button, which only works when none of its peripherals is on the box any more.
 
 The `auto_cleanup` option turns this off.
+
+### Ignored peripherals
+
+Select in **Peripherals to ignore** those you do not want in Home Assistant: they get no entity (battery and history sensors included), their history is not imported, and what Home Assistant already had of them (entities, device, history import state) is removed when the options are saved. Nothing is deleted on the box. Unselect a peripheral to get it back.
+
+The other peripherals stay what they are:
+
+- The children of an ignored parent get a device of their own.
+- An RGBW light loses its color when one of its color channels is ignored, as that is where the color is read and written; it can still be dimmed. Hide the channels in Home Assistant instead if you want to keep it.
+- A thermostat does without the current temperature when its sensor is ignored, and an energy total no longer includes an ignored meter.
 
 ## Multi-box
 

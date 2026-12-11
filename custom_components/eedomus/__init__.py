@@ -47,7 +47,11 @@ from .module_models import async_load_zwave_models
 
 # Import service setup
 from .panel import async_setup_panel, async_unload_panel
-from .peripheral_cleanup import async_auto_cleanup, async_remove_device
+from .peripheral_cleanup import (
+    async_auto_cleanup,
+    async_remove_device,
+    async_remove_ignored,
+)
 from .services import async_setup_services
 from .webhook import EedomusWebhookView
 
@@ -620,6 +624,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_move_entities(hass, entry, coordinator.data)
         await async_load_zwave_models(hass)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        # Only now: a kept child has just left the device of an ignored parent
+        await async_remove_ignored(hass, entry, coordinator)
         # Remove the peripherals deleted on the box; every full refresh does it
         # too, but only from now on, as the entities were still being added.
         coordinator.auto_cleanup_ready = True
