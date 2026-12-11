@@ -327,9 +327,9 @@ Z-Wave modules are named by a table derived from the device database of [Z-Wave 
 
 ### Deleted peripherals
 
-The box is the source of truth: a peripheral deleted on the box is removed from Home Assistant (entities, device, history import state) at the next full refresh, or at startup. Nothing is ever deleted on the box. Each removal is logged (`custom_components.eedomus.peripheral_cleanup`, level `info`). A peripheral that comes back on the box is created again when the integration is reloaded.
+The box is the source of truth: a peripheral deleted on the box is removed from Home Assistant (entities, device, history import state) once it has been missing for 15 minutes. Nothing is ever deleted on the box. Each removal is logged (`custom_components.eedomus.peripheral_cleanup`, level `info`). A peripheral that comes back on the box is created again when the integration is reloaded.
 
-As a safeguard, nothing is removed when the box does not answer properly, or when more than 30% of the peripherals are missing at once: a warning is logged instead. If you did delete that many, delete their devices from Home Assistant: their page has a **Delete** button, which only works for peripherals that are no longer on the box.
+As a safeguard, nothing is removed when the box does not answer properly, or when more than 30% of the peripherals are missing at once: a warning is logged instead. If you did delete that many, reload the integration, then delete their devices (or entities) from Home Assistant: the device page has a **Delete** button, which only works when none of its peripherals is on the box any more.
 
 The `auto_cleanup` option turns this off.
 

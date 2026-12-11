@@ -14,6 +14,7 @@ from custom_components.eedomus.entity_ids import device_periph_id, entity_periph
 from custom_components.eedomus.peripheral_cleanup import (
     decide_cleanup,
     listed_periph_ids,
+    present_periph_ids,
 )
 
 pytestmark = pytest.mark.unit
@@ -78,6 +79,29 @@ def test_listed_ids():
 )
 def test_unreliable_list(response):
     assert listed_periph_ids(response) is None
+
+
+def _answer(*periph_ids):
+    return {"success": 1, "body": [{"periph_id": id_} for id_ in periph_ids]}
+
+
+FAILURE = {"success": 0, "error": "Timeout"}
+
+
+@pytest.mark.parametrize(
+    ("periph_list", "caract", "value_list", "present"),
+    [
+        (_answer("1"), _answer("2"), _answer("3"), {"1", "2", "3"}),
+        (_answer("1"), _answer("1"), _answer(), {"1"}),
+        (_answer("1"), _answer("1"), FAILURE, {"1"}),
+        # Not certain, whatever the list of values says
+        (FAILURE, _answer("1", "2"), _answer("1", "2"), None),
+        (_answer("1", "2"), FAILURE, _answer("1", "2"), None),
+        (_answer("1", "2"), _answer(), _answer("1", "2"), None),
+    ],
+)
+def test_present_ids(periph_list, caract, value_list, present):
+    assert present_periph_ids(periph_list, caract, value_list) == present
 
 
 @pytest.mark.parametrize(
