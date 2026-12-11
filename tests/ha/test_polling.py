@@ -19,6 +19,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.eedomus.const import COORDINATOR, DOMAIN
 from custom_components.eedomus.coordinator import (
     FULL_REFRESH_INTERVAL,
+    OUTAGE_GRACE,
     EedomusDataUpdateCoordinator,
 )
 
@@ -63,6 +64,12 @@ def _state(hass: HomeAssistant, domain: str, periph_id: str):
 def _elapse(coordinator: EedomusDataUpdateCoordinator, seconds: float) -> None:
     """Make the latest full refresh older."""
     coordinator._last_full_refresh -= seconds
+
+
+def _outlast(coordinator: EedomusDataUpdateCoordinator, seconds: float) -> None:
+    """Make the outage in progress older."""
+    if coordinator._failing_since is not None:
+        coordinator._failing_since -= seconds
 
 
 async def test_one_request_per_poll(
@@ -167,13 +174,117 @@ async def test_failures(
 ) -> None:
     """A fast poll that fails has the same effect as a full refresh."""
     box.fail(failure)
-    coordinator._full_refresh_needed = full
-    await poll()
-    assert _state(hass, "light", RELAY_ID).state == state
+    # Nothing changes at first
+    for expected in ("off", state):
+        coordinator._full_refresh_needed = full
+        await poll()
+        assert _state(hass, "light", RELAY_ID).state == expected
+        _outlast(coordinator, OUTAGE_GRACE)
 
     box.recover()
     await poll()
     assert _state(hass, "light", RELAY_ID).state == "off"
+
+
+async def test_short_outage(
+    hass: HomeAssistant, box: FakeEedomusBox, coordinator, poll
+) -> None:
+    """Failures that last less than 30 seconds change no state."""
+    changes: list[str] = []
+
+    @callback
+    def changed(event: Event) -> None:
+        # The timing sensors follow the full refreshes
+        if not event.data["entity_id"].startswith("sensor.box_"):
+            changes.append(event.data["entity_id"])
+
+    hass.bus.async_listen(EVENT_STATE_CHANGED, changed)
+    for full in (True, False, True):
+        box.fail("connection")
+        await poll()
+        _outlast(coordinator, OUTAGE_GRACE - 1)
+        await poll()
+        # A success starts it all over
+        box.recover()
+        coordinator._full_refresh_needed = full
+        await poll()
+    assert changes == []
+
+    box.fail("connection")
+    await poll()
+    _outlast(coordinator, OUTAGE_GRACE)
+    await poll()
+    assert _state(hass, "light", RELAY_ID).state == STATE_UNAVAILABLE
+
+
+async def test_rejected_poll(
+    hass: HomeAssistant, box: FakeEedomusBox, coordinator, poll
+) -> None:
+    """A single rejection is not enough to ask for new credentials."""
+    box.fail("auth", "periph.caract")
+    assert await poll() == FAST
+    assert await poll() == FULL
+    assert hass.config_entries.flow.async_progress() == []
+    box.fail("auth")
+    assert await poll() == FAST
+    assert hass.config_entries.flow.async_progress() == []
+    assert _state(hass, "light", RELAY_ID).state == "off"
+    assert await poll() == FULL
+    (flow,) = hass.config_entries.flow.async_progress()
+    assert flow["context"]["source"] == "reauth"
+
+
+@pytest.mark.parametrize(
+    ("failure", "level"),
+    [
+        ("connection", logging.ERROR),
+        ("http_error", logging.ERROR),
+        ("invalid_json", logging.ERROR),
+        ("timeout", logging.WARNING),
+    ],
+)
+async def test_outage_in_the_log(
+    box: FakeEedomusBox,
+    coordinator,
+    poll,
+    caplog: pytest.LogCaptureFixture,
+    failure: str,
+    level: int,
+) -> None:
+    """The first failure and the end are logged; the commands always are."""
+
+    def logged(name: str) -> list[int]:
+        levels = [
+            record.levelno
+            for record in caplog.records
+            if record.name == f"custom_components.eedomus.{name}"
+            and record.levelno >= logging.INFO
+        ]
+        caplog.clear()
+        return levels
+
+    caplog.set_level(logging.DEBUG)
+    for _ in range(2):
+        logged("")
+        box.fail(failure)
+        await poll()
+        first = [r.levelno for r in caplog.records if r.levelno >= logging.WARNING]
+        # The traceback of the coordinator comes too, except for a timeout
+        assert first == ([level] if failure == "timeout" else [level, logging.ERROR])
+        for full in (True, False):
+            caplog.clear()
+            coordinator._full_refresh_needed = full
+            await poll()
+            assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+        for _ in range(2):
+            caplog.clear()
+            await coordinator.async_set_periph_value(RELAY_ID, "100")
+            assert level in logged("eedomus_client")
+        box.recover()
+        await poll()
+        assert logged("eedomus_client") == [logging.INFO]
+        await poll()
+        assert logged("eedomus_client") == []
 
 
 async def test_nothing_changed(
@@ -221,6 +332,8 @@ async def test_timing_sensors_follow_the_full_refreshes(
     await full_refresh()
     assert hass.states.get(entity_id).last_updated > before.last_updated
     box.fail("connection")
+    await poll()
+    _outlast(coordinator, OUTAGE_GRACE)
     await poll()
     assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
     box.recover()
@@ -298,8 +411,8 @@ class TestClimate:
     async def test_unexpected_value(
         self, box: FakeEedomusBox, poll, caplog: pytest.LogCaptureFixture
     ) -> None:
-        """A value that is not a string is not an error."""
-        box.update("1000020", last_value=None)
+        """A value that is not a number is not an error."""
+        box.update("1000021", last_value="1.2.3")
         await poll()
         assert "Unexpected error updating listener" not in caplog.text
 

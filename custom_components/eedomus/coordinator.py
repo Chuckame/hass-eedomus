@@ -86,6 +86,9 @@ BACKFILL_ERROR_BUSY = "error"
 # less than 10 minutes, to fall on the second poll at the default interval.
 FULL_REFRESH_INTERVAL = 590
 
+# Seconds during which the polls may fail before the entities are unavailable
+OUTAGE_GRACE = 30
+
 # CAP-9 (Supervision tab): number of refresh cycles kept in the box
 # metrics circular buffer - the panel's chart horizon.
 METRICS_BUFFER_SIZE = 30
@@ -650,6 +653,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 self._last_full_refresh = start_monotonic
                 self._full_refresh_needed = False
                 result = await self._async_full_refresh()
+                self._failing_since = None
 
                 # 🚨 CHANGE: datetime.now() replaced with time.monotonic()
                 #                   to measure processing time
@@ -749,6 +753,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             else:
                 # 🚨 CHANGE: removed 'api_start = datetime.now()' which was dead code
                 ret = await self._async_partial_refresh()
+                self._failing_since = None
 
                 # Calculate actual API time as sum of relevant endpoint timings for partial refresh
                 # 🚨 CHANGE: 'partial_refresh' added
@@ -820,7 +825,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
 
             # Handle timeout specifically - don't raise UpdateFailed for timeouts
             if "Request timed out" in str(err):
-                _LOGGER.warning(
+                # Already logged by the client
+                _LOGGER.debug(
                     "⏳ Timeout occurred after %.3f seconds - using last known good data (size: %d)",
                     elapsed,
                     len(self.data) if hasattr(self, "data") and self.data else 0,
@@ -829,15 +835,15 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 return self.data or {}
             else:
                 # Only once: a box may stay down for long
-                log = (
-                    _LOGGER.exception
-                    if getattr(self, "last_update_success", True)
-                    else _LOGGER.debug
-                )
+                first = self._failing_since is None
+                log = _LOGGER.exception if first else _LOGGER.debug
                 log("Error updating eedomus after %.3f seconds data: %s", elapsed, err)
-                # Return last known good data if available
-                # if hasattr(self, "data") and self.data:
-                #    return self.data
+                now = time.monotonic()
+                if first:
+                    self._failing_since = now
+                # A single failure must not make every entity unavailable
+                if self.data is not None and now - self._failing_since < OUTAGE_GRACE:
+                    return self.data
                 raise UpdateFailed(f"Error updating data: {err}") from err
 
     async def _load_yaml_config_async(self):
@@ -976,7 +982,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             and peripherals_caract_response.get("success", 0) != 1
         ):
             error = peripherals_response.get("error", "Unknown API error")
-            _LOGGER.error("API request failed: %s", error)
+            # Already logged by the client
+            _LOGGER.debug("API request failed: %s", error)
             _LOGGER.debug("API peripherals_response %s", peripherals_response)
             _LOGGER.debug(
                 "API peripherals_value_list_response %s",
@@ -1139,8 +1146,10 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         )
         self._endpoint_call_counts["get_periph_caract"] += 1
 
-        self._raise_if_auth_failed(response)
         if response.get("success") == 0:
+            if is_auth_error(response):
+                # A full refresh will tell whether the credentials are rejected
+                self._full_refresh_needed = True
             raise UpdateFailed(
                 f"API request failed: {response.get('error', 'Unknown API error')}"
             )

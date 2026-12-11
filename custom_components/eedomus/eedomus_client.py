@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 import traceback
 from typing import Any, Dict, Optional
@@ -73,6 +74,9 @@ class EedomusClient:
     _global_last_request_time = 0.0
     _global_rate_limit_lock = None
 
+    # Whether the latest read of the box failed
+    _read_failed = False
+
     def __init__(self, session: aiohttp.ClientSession, config_entry: ConfigEntry):
         """Initialize the client."""
         self.session = session
@@ -134,6 +138,8 @@ class EedomusClient:
             params = {}
         params["api_user"] = self.api_user
         params["api_secret"] = self.api_secret
+        # Neither a command nor a request to another host (history)
+        is_read = not use_set and url is None
         if url is None:
             base_url = self.base_url_set if use_set else self.base_url_get
             url = f"{base_url}?action={endpoint}"
@@ -163,7 +169,9 @@ class EedomusClient:
                                 error_text = raw_data.decode(
                                     "iso-8859-1", errors="replace"
                                 )
-                            _LOGGER.error(
+                            self._log_failure(
+                                is_read,
+                                logging.ERROR,
                                 "HTTP %s error for %s: %s",
                                 resp.status,
                                 endpoint,
@@ -189,7 +197,13 @@ class EedomusClient:
                             # Handle eedomus error responses
                             success = response_data.get("success")
                             if success == "0" or success == 0:
-                                return self._handle_eedomus_error(response_data)
+                                return self._handle_eedomus_error(
+                                    response_data, is_read
+                                )
+
+                            if is_read and self._read_failed:
+                                self._read_failed = False
+                                _LOGGER.info("The eedomus box answers again")
 
                             # Normalisation du champ success
                             response_data["success"] = 1
@@ -200,7 +214,9 @@ class EedomusClient:
                             return response_data
 
                         except json.JSONDecodeError:
-                            _LOGGER.error(
+                            self._log_failure(
+                                is_read,
+                                logging.ERROR,
                                 "Invalid JSON response for %s: %s",
                                 endpoint,
                                 response_text,
@@ -210,23 +226,45 @@ class EedomusClient:
                             )
 
             except asyncio.TimeoutError:
-                _LOGGER.warning(
+                self._log_failure(
+                    is_read,
+                    logging.WARNING,
                     "⏳ Request timed out for %s - will retry on next refresh cycle",
                     endpoint,
                 )
                 return self._format_error_response("Request timed out", http_status=408)
 
             except aiohttp.ClientError as e:
-                _LOGGER.error("Client error for %s: %s", endpoint, str(e))
+                self._log_failure(
+                    is_read,
+                    logging.ERROR,
+                    "Client error for %s: %s",
+                    endpoint,
+                    str(e),
+                )
                 return self._format_error_response(str(e))
 
             except Exception as e:
-                _LOGGER.error("Unexpected error for %s: %s", endpoint, str(e))
+                self._log_failure(
+                    is_read,
+                    logging.ERROR,
+                    "Unexpected error for %s: %s",
+                    endpoint,
+                    str(e),
+                )
                 return self._format_error_response(str(e))
 
             finally:
                 # Update global timestamp AFTER request completes to ensure minimum delay from end of previous request
                 EedomusClient._global_last_request_time = time.time()
+
+    def _log_failure(self, is_read: bool, level: int, message: str, *args: Any) -> None:
+        """Log a failed request; only the first of the reads that fail in a row."""
+        if is_read:
+            if self._read_failed:
+                level = logging.DEBUG
+            self._read_failed = True
+        _LOGGER.log(level, message, *args)
 
     def _decode_response(self, raw_data: bytes) -> str:
         """Try multiple encodings to decode the response."""
@@ -279,7 +317,7 @@ class EedomusClient:
             response["raw_response"] = raw_response
         return response
 
-    def _handle_eedomus_error(self, response: Dict) -> Dict:
+    def _handle_eedomus_error(self, response: Dict, is_read: bool = False) -> Dict:
         """Handle eedomus-specific error responses."""
         error_code = None
         error_msg = "Unknown eedomus error"
@@ -290,7 +328,9 @@ class EedomusClient:
                 error_msg = body.get("error_msg", error_msg)
         if error_code and str(error_code) in EEDOMUS_ERROR_CODES:
             error_msg = f"{EEDOMUS_ERROR_CODES[str(error_code)]} (code: {error_code})"
-        _LOGGER.error(
+        self._log_failure(
+            is_read,
+            logging.ERROR,
             "Eedomus API error: %s (code: %s). Full response: %s",
             error_msg,
             error_code,
