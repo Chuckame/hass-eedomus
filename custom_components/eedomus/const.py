@@ -92,6 +92,7 @@ DEFAULT_REMOVE_ENTITIES = False  # Remove entities on uninstall disabled by defa
 
 DEFAULT_API_PROXY_DISABLE_SECURITY = False  # Security enabled by default
 DEFAULT_SCAN_INTERVAL = 300  # 5 minutes
+MIN_SCAN_INTERVAL = 5
 DEFAULT_PHP_FALLBACK_ENABLED = False  # PHP fallback disabled by default
 DEFAULT_PHP_FALLBACK_SCRIPT_NAME = "fallback.php"  # Default script name
 DEFAULT_PHP_FALLBACK_TIMEOUT = 5  # 5 seconds timeout for PHP fallback script

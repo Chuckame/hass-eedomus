@@ -50,6 +50,7 @@ from .const import (
     DEFAULT_PHP_FALLBACK_TIMEOUT,
     DEFAULT_SCAN_INTERVAL,
     DEVICE_SCHEMA,
+    MIN_SCAN_INTERVAL,
     UI_OPTIONS_SCHEMA,
     YAML_MAPPING_SCHEMA,
 )
@@ -179,6 +180,8 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
             }
             if set(current[CONF_FORCE_LIGHT]) & set(current[CONF_FORCE_SWITCH]):
                 errors["base"] = "light_and_switch"
+            elif current[CONF_SCAN_INTERVAL] < MIN_SCAN_INTERVAL:
+                errors[CONF_SCAN_INTERVAL] = "invalid_scan_interval"
             else:
                 # An action, not an option: it must never be stored.
                 if current.pop(CONF_RENAME_ENTITY_IDS, False):

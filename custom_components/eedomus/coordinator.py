@@ -81,9 +81,28 @@ BACKFILL_WORKER_INTERVAL = 60
 BACKFILL_ERROR_INVALID = "invalid_format"
 BACKFILL_ERROR_BUSY = "error"
 
+# Seconds between two full refreshes, whatever the polling interval: a little
+# less than 10 minutes, to fall on the second poll at the default interval.
+FULL_REFRESH_INTERVAL = 590
+
 # CAP-9 (Supervision tab): number of refresh cycles kept in the box
 # metrics circular buffer - the panel's chart horizon.
 METRICS_BUFFER_SIZE = 30
+
+
+def _caract_items(response: dict) -> list[tuple[str, dict]]:
+    """Return the (periph_id, data) of a periph.caract answer.
+
+    The box answers with an object when there is a single peripheral.
+    """
+    body = response.get("body")
+    if isinstance(body, dict):
+        body = [body]
+    return [
+        (str(item["periph_id"]), item)
+        for item in (body if isinstance(body, list) else [])
+        if isinstance(item, dict) and item.get("periph_id")
+    ]
 
 
 class EedomusBackfillError(Exception):
@@ -114,8 +133,10 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(seconds=scan_interval),
         )
         self.client = client
-        self._last_update_start_time = datetime.now()
         self._full_refresh_needed = True
+        # Time of the latest attempt, and number of successes
+        self._last_full_refresh = time.monotonic()
+        self.full_refresh_count = 0
         self._all_peripherals = {}
         self._dynamic_peripherals = {}
         # Peripherals the user keeps out of Home Assistant. Read once: changing
@@ -146,7 +167,6 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # completed periphs (in-memory; a reset at restart only skips
         # a round).
         self._seam_cursor = 0
-        self._scan_interval = scan_interval
 
         # Cleanup of the peripherals deleted on the box (peripheral_cleanup.py)
         # ids the box just reported, None if its answers were not usable
@@ -576,9 +596,6 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         #                  (immune to system clock jumps)
         start_monotonic = time.monotonic()
 
-        # Keep start_time (datetime): feeds _last_update_start_time and _scan_interval
-        start_time = datetime.now()
-
         # CAP-9: baseline of the cumulative API call counters for this
         # cycle - the per-cycle metric is the delta against it (the
         # counters are never reset, only ever incremented). The read is
@@ -591,11 +608,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Box metrics cycle baseline capture failed: %s", err)
 
         _LOGGER.debug("Update eedomus data")
-        if (
-            start_time - self._last_update_start_time
-        ).total_seconds() > self._scan_interval:
+        if start_monotonic - self._last_full_refresh >= FULL_REFRESH_INTERVAL:
             self._full_refresh_needed = True
-        self._last_update_start_time = start_time
 
         # Reset endpoint timings and data sizes before each refresh
         self._endpoint_timings = {
@@ -615,6 +629,10 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
 
         try:
             if self._full_refresh_needed:
+                # Before the attempt: when the box is down, the next polls
+                # must not send it three requests each
+                self._last_full_refresh = start_monotonic
+                self._full_refresh_needed = False
                 result = await self._async_full_refresh()
 
                 # 🚨 CHANGE: datetime.now() replaced with time.monotonic()
@@ -737,12 +755,6 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 self._last_api_time = actual_api_time
                 self._last_processing_time = processing_time
                 self._last_refresh_time = total_time
-                # For partial refresh, processed devices is the number of dynamic peripherals
-                self._last_processed_devices = (
-                    len(self._dynamic_peripherals)
-                    if hasattr(self, "_dynamic_peripherals")
-                    else 0
-                )
 
                 # Log detailed endpoint metrics for partial refresh (timings + data sizes)
                 endpoint_details = []
@@ -757,12 +769,6 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                     ", ".join(endpoint_details) if endpoint_details else "no endpoints"
                 )
 
-                # Count dynamic peripherals using the same logic as full refresh for consistency
-                partial_dynamic_count = sum(
-                    1
-                    for periph_data in self._dynamic_peripherals.values()
-                    if self._is_dynamic_peripheral(periph_data)
-                )
                 # Residual local processing time (loop updates, error sensors),
                 # computed for the log only: history is measured separately in
                 # _async_partial_refresh, the rest is time not spent in API/history.
@@ -770,11 +776,12 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 processing_time_log = max(
                     total_time - actual_api_time - history_time, 0.0
                 )
-                _LOGGER.info(
-                    "🔄 PARTIAL REFRESH: %d dynamic, %.3fs total "
+                # debug: there may be one every few seconds
+                _LOGGER.debug(
+                    "🔄 PARTIAL REFRESH: %d updated, %.3fs total "
                     "(API: %.3fs, History: %.3fs [%d periphs, %d states], "
                     "Processing: %.3fs, Endpoints: %s)",
-                    partial_dynamic_count,
+                    self._last_processed_devices,
                     total_time,
                     actual_api_time,
                     history_time,
@@ -808,9 +815,13 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 # If no data available, return empty success response
                 return {"success": 1, "body": []}
             else:
-                _LOGGER.exception(
-                    "Error updating eedomus after %.3f seconds data: %s", elapsed, err
+                # Only once: a box may stay down for long
+                log = (
+                    _LOGGER.exception
+                    if getattr(self, "last_update_success", True)
+                    else _LOGGER.debug
                 )
+                log("Error updating eedomus after %.3f seconds data: %s", elapsed, err)
                 # Return last known good data if available
                 # if hasattr(self, "data") and self.data:
                 #    return self.data
@@ -1002,56 +1013,24 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         """Perform a complete refresh of all peripherals."""
         _LOGGER.debug("Performing full data refresh from eedomus API")
 
-        # Data retrieval - CORRECTED: now calls full data retrieve with all endpoints
-        peripherals_caract = await self._async_full_data_retreive()
-
-        # SAFE: Ensure peripherals_caract contains dictionaries with periph_id
-        # URGENT FIX FOR CRITICAL BUG - 2026-02-23 16:50
-        # Handle both flat and nested list structures
-        peripherals_caract_dict = {}
-        nested_structure_count = 0
-
-        for it in peripherals_caract:
-            if isinstance(it, dict) and "periph_id" in it:
-                # Normal case: flat list of dicts
-                peripherals_caract_dict[str(it["periph_id"])] = it
-            elif isinstance(it, list):
-                # Nested case: list of lists - flatten it
-                nested_structure_count += 1
-                for sub_item in it:
-                    if isinstance(sub_item, dict) and "periph_id" in sub_item:
-                        peripherals_caract_dict[str(sub_item["periph_id"])] = sub_item
-                    else:
-                        _LOGGER.error(
-                            "❌ Invalid sub-item in nested structure: %s (type: %s)",
-                            sub_item,
-                            type(sub_item),
-                        )
-            else:
-                _LOGGER.error(
-                    "❌ CRITICAL BUG FIXED: Invalid peripheral data format: %s (type: %s)",
-                    it,
-                    type(it),
-                )
-
-        # Log nested structure count once instead of multiple times
-        if nested_structure_count > 0:
-            _LOGGER.debug(
-                "🔍 Found %d nested structure(s) in peripherals_caract, flattened successfully",
-                nested_structure_count,
-            )
+        since = time.monotonic()
+        box_data = {}
+        for answer in await self._async_full_data_retreive():
+            for item in answer:
+                if not isinstance(item, dict) or "periph_id" not in item:
+                    _LOGGER.error("Invalid peripheral data: %s", item)
+                    continue
+                box_data.setdefault(str(item["periph_id"]), {}).update(item)
 
         # Initialize the aggregated dictionary
         aggregated_data = self.data
 
         # Aggregate the data for each peripheral
-        all_periph_ids = set(peripherals_caract_dict.keys())
-
-        for periph_id in all_periph_ids:
+        for periph_id, periph_data in box_data.items():
+            # Set by the mapping too
+            periph_data.pop("icon", None)
             if periph_id in self.ignored_peripherals:
-                self.ignored_data.setdefault(periph_id, {}).update(
-                    peripherals_caract_dict[periph_id]
-                )
+                self.ignored_data.setdefault(periph_id, {}).update(periph_data)
                 continue
             if periph_id not in aggregated_data:
                 _LOGGER.warning(
@@ -1059,14 +1038,12 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 )
                 aggregated_data[periph_id] = {}
 
-            # Add peripherals_caract_dict data (if present)
-            if periph_id in peripherals_caract_dict:
-                aggregated_data[periph_id].update(peripherals_caract_dict[periph_id])
+            self._merge_values(periph_id, periph_data, since)
 
         # Size logs
         _LOGGER.debug(
-            "Data refresh summary - caract: %d, total: %d",
-            len(peripherals_caract_dict),
+            "Data refresh summary - box: %d, total: %d",
+            len(box_data),
             len(aggregated_data),
         )
 
@@ -1112,31 +1089,17 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # Mapping table only displayed on initial startup, not on subsequent refreshes
         # This reduces log volume while maintaining useful startup information
         self.data = aggregated_data
+        self.full_refresh_count += 1
         if self.auto_cleanup_ready:
             await async_auto_cleanup(self.hass, self.config_entry, self)
         return aggregated_data
 
     async def _async_partial_refresh(self):
-        """Perform a partial refresh of dynamic peripherals only.
+        """Update the values of all the peripherals, with a single request.
 
-        Updates only devices marked as dynamic (lights, switches, sensors that change frequently).
-        More efficient than full refresh as it targets only devices that need frequent updates.
+        AD-2 (story 1.4): the history drain lives in the background worker.
         """
-        # AD-2 (story 1.4): the history drain lives in the background
-        # worker; the refresh cycle only refreshes the dynamic periphs.
-        peripherals_for_history = []
-        for periph_id in self._dynamic_peripherals:
-            peripherals_for_history.append(periph_id)
-
-        _LOGGER.debug(
-            "Performing partial refresh for %d dynamic peripherals",
-            len(self._dynamic_peripherals),
-        )
-
-        # Start API timing
-        api_start_time = datetime.now()
-
-        # Reset history metrics for this cycle so early returns below do not
+        # Reset history metrics for this cycle so a failed request does not
         # leak stale values from a previous cycle into the refresh log
         self._last_history_time = 0.0
         self._last_history_fetch_time = 0.0
@@ -1144,72 +1107,24 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         self._last_history_periphs = 0
         self._last_history_states = 0
 
-        # Skip API call if no dynamic peripherals to refresh
-        if not self._dynamic_peripherals:
-            _LOGGER.warning(
-                "No dynamic peripherals to refresh, skipping partial refresh"
-            )
-            # Return current data to preserve state instead of empty dict
-            if hasattr(self, "data") and self.data:
-                _LOGGER.info(
-                    "Returning current data to preserve state during partial refresh"
-                )
-                return self.data
-            else:
-                _LOGGER.error("No data available to return during partial refresh")
-                return {"success": 1, "body": []}
+        since = time.monotonic()
+        # Track timing and data size for get_periph_caract (partial refresh)
+        api_start_time = datetime.now()
+        response = await self.client.get_periph_caract("all")
+        self._endpoint_timings["get_periph_caract"] = (
+            datetime.now() - api_start_time
+        ).total_seconds()
+        # Store data size in bytes (raw response size from client)
+        self._endpoint_data_sizes["get_periph_caract"] = response.get(
+            "_raw_data_size_bytes", 0
+        )
+        self._endpoint_call_counts["get_periph_caract"] += 1
 
-        concat_text_periph_id = ",".join(peripherals_for_history)
-        try:
-            # Track timing and data size for get_periph_caract (partial refresh)
-            api_start_time = datetime.now()
-            peripherals_caract = await self.client.get_periph_caract(
-                concat_text_periph_id
+        self._raise_if_auth_failed(response)
+        if response.get("success") == 0:
+            raise UpdateFailed(
+                f"API request failed: {response.get('error', 'Unknown API error')}"
             )
-            self._endpoint_timings["get_periph_caract"] = (
-                datetime.now() - api_start_time
-            ).total_seconds()
-            # Store data size in bytes (raw response size from client)
-            self._endpoint_data_sizes["get_periph_caract"] = peripherals_caract.get(
-                "_raw_data_size_bytes", 0
-            )
-            self._endpoint_call_counts["get_periph_caract"] += 1
-
-            _LOGGER.debug(
-                "📊 Partial refresh metrics - get_periph_caract: %.3fs (%d bytes)",
-                self._endpoint_timings["get_periph_caract"],
-                self._endpoint_data_sizes["get_periph_caract"],
-            )
-        except Exception as e:
-            _LOGGER.warning(
-                "Failed to partial refresh peripheral %s: %s", concat_text_periph_id, e
-            )
-
-        if not isinstance(peripherals_caract, dict):
-            _LOGGER.warning("Failed to partial refresh %s", concat_text_periph_id)
-            raise
-
-        self._raise_if_auth_failed(peripherals_caract)
-
-        # Ensure peripherals_caract.get("body") is a list before iterating
-        peripherals_body = peripherals_caract.get("body")
-        if not isinstance(peripherals_body, list):
-            _LOGGER.error(
-                "peripherals_caract body is not a list: %s", type(peripherals_body)
-            )
-            if peripherals_body is None:
-                _LOGGER.error(
-                    "peripherals_caract body is None, API may have returned empty response"
-                )
-            # Return current data to preserve state instead of None
-            if hasattr(self, "data") and self.data:
-                _LOGGER.info(
-                    "Returning current data to preserve state during partial refresh"
-                )
-                return self.data
-            else:
-                _LOGGER.error("No data available to return during partial refresh")
-                return {"success": 1, "body": []}
 
         # End API timing, start processing timing
         api_time = (datetime.now() - api_start_time).total_seconds()
@@ -1222,17 +1137,13 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         history_import_time = 0.0
         history_periphs = 0
         history_states = 0
-        for periph_data in peripherals_body:
-            periph_id = periph_data.get("periph_id")
-            # Add peripherals_caract_dict data (if present)
+        for periph_id, periph_data in _caract_items(response):
             if self.data and periph_id in self.data:
-                self.data[periph_id].update(periph_data)
+                self._merge_values(periph_id, periph_data, since)
                 processed_devices += 1
             elif periph_id not in self.ignored_peripherals:
-                _LOGGER.warning(
-                    "Cannot update peripheral data: data not available for %s",
-                    periph_id,
-                )
+                # The next full refresh will add it
+                _LOGGER.debug("Unknown peripheral %s in a partial refresh", periph_id)
 
         # AD-2 (story 1.4): the history drain moved OUT of the refresh
         # cycle - the dedicated background worker (_async_backfill_worker)
@@ -1266,6 +1177,10 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         self._last_processed_devices = processed_devices
 
         return self.data
+
+    def _merge_values(self, periph_id: str, periph_data: dict, since: float) -> None:
+        """Update a peripheral with data of the box, requested at `since`."""
+        self.data[periph_id].update(periph_data)
 
     def _is_backfill_eligible(self, periph):
         """Determine if a peripheral is eligible for history backfill.

@@ -151,7 +151,7 @@ class TestIgnored:
         config_entry: MockConfigEntry,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        """Neither entity, device, data, history import nor box request."""
+        """Neither entity, device, data nor history import."""
         ignored = {TEMPERATURE_ID, BATTERY_ID}
         # The import state of the time it was not ignored
         prefix = f"{config_entry.entry_id}_"
@@ -184,8 +184,7 @@ class TestIgnored:
             await coordinator.async_refresh()
             await hass.async_block_till_done()
         await coordinator._async_partial_refresh()
-        asked = box.called("periph.caract")[-1]["periph_id"].split(",")
-        assert RELAY_ID in asked and ignored.isdisjoint(asked)
+        assert set(coordinator.data) == ALL - ignored
 
         registered = {mapping["periph_id"] for mapping in get_mapping_registry()}
         assert registered == ALL - ignored

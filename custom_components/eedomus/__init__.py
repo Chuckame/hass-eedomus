@@ -36,6 +36,7 @@ from .const import (
     DEFAULT_REMOVE_ENTITIES,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    MIN_SCAN_INTERVAL,
     PLATFORMS,
 )
 from .coordinator import EedomusDataUpdateCoordinator
@@ -335,7 +336,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
         )
 
-        coordinator = EedomusDataUpdateCoordinator(hass, client, scan_interval)
+        # Former releases accepted any value in the options
+        coordinator = EedomusDataUpdateCoordinator(
+            hass, client, max(scan_interval, MIN_SCAN_INTERVAL)
+        )
 
         # Create main eedomus box device for proper device hierarchy
         try:
@@ -654,7 +658,9 @@ async def async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None
         coordinator = hass.data[DOMAIN][entry.entry_id][COORDINATOR]
         new_scan_interval = entry.options.get(CONF_SCAN_INTERVAL)
         if new_scan_interval and hasattr(coordinator, "update_interval"):
-            coordinator.update_interval = timedelta(seconds=new_scan_interval)
+            coordinator.update_interval = timedelta(
+                seconds=max(new_scan_interval, MIN_SCAN_INTERVAL)
+            )
             _LOGGER.info(f"🔄 Updated scan interval to {new_scan_interval} seconds")
 
     hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))

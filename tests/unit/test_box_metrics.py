@@ -40,8 +40,6 @@ def make_coordinator(entry_id=ENTRY_ID):
     coordinator = EedomusDataUpdateCoordinator(hass=MagicMock(), client=client)
     if entry_id is not None:
         coordinator.config_entry = SimpleNamespace(entry_id=entry_id)
-    # Never trip the full-refresh heuristic mid-test.
-    coordinator._scan_interval = 10**6
     coordinator._full_refresh_needed = False
     coordinator.data = {
         "101": {"periph_id": "101", "name": "Salon"},

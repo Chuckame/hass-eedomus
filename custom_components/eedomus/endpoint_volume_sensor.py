@@ -16,16 +16,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import async_get as async_get_device_registry
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .entity import get_entry_prefix
 from .log import get_logger
+from .refresh_timing_sensor import FullRefreshEntity
 
 _LOGGER = get_logger(__name__)
 
 
-class EedomusEndpointVolumeSensor(CoordinatorEntity, SensorEntity):
+class EedomusEndpointVolumeSensor(FullRefreshEntity, SensorEntity):
     """Base class for endpoint volume sensors."""
 
     def __init__(self, coordinator, endpoint_name: str, icon: str):

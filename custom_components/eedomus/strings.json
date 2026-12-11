@@ -74,7 +74,7 @@
       "invalid_response": "Received invalid response from eedomus",
       "unknown": "Unexpected error",
       "empty_api_host": "API host cannot be empty",
-      "invalid_scan_interval": "Scan interval must be at least 30 seconds",
+      "invalid_scan_interval": "Scan interval must be at least 5 seconds",
       "invalid_http_timeout": "HTTP request timeout must be between 5 and 120 seconds",
       "invalid_max_concurrent_requests": "Maximum concurrent requests must be between 1 and 20",
       "invalid_min_request_delay": "Minimum delay between requests must be between 0.1 and 5.0 seconds",
@@ -203,7 +203,8 @@
     },
     "error": {
       "invalid_yaml": "Invalid YAML: {error}",
-      "light_and_switch": "The same peripheral cannot be forced both as a light and as a switch."
+      "light_and_switch": "The same peripheral cannot be forced both as a light and as a switch.",
+      "invalid_scan_interval": "Scan interval must be at least 5 seconds"
     }
   },
   "services": {

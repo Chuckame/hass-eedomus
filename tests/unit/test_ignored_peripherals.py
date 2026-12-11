@@ -109,9 +109,12 @@ def test_refresh(refresh, caplog):
 
     assert "2" not in coordinator.data
     assert coordinator.data["1"]["name"] == "Name 1"
-    # The only warning is about the new peripheral
-    (warning,) = [record.getMessage() for record in caplog.records]
-    assert "3" in warning
+    # The only warning is about the new peripheral, added by a full refresh
+    warnings = [record.getMessage() for record in caplog.records]
+    if refresh == "_async_full_refresh":
+        assert len(warnings) == 1 and "3" in warnings[0]
+    else:
+        assert warnings == []
 
 
 def test_full_refresh_keeps_the_names_of_the_form():
