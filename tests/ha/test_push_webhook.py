@@ -22,6 +22,7 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 import custom_components.eedomus as eedomus
 from custom_components.eedomus.const import COORDINATOR, DOMAIN
 from custom_components.eedomus.coordinator import EedomusDataUpdateCoordinator
+from custom_components.eedomus.eedomus_client import EedomusClient
 
 from .fake_box import (
     BOX_HOST,
@@ -246,6 +247,26 @@ async def test_poll_in_flight(
     # The next one is right
     await coordinator.async_refresh()
     assert hass.states.get(select).state == "Reading"
+
+
+@pytest.mark.parametrize("request_", ["full", "poll", "read"])
+async def test_request_not_sent_yet(
+    hass: HomeAssistant, box: FakeEedomusBox, call: Call, read, coordinator, request_
+) -> None:
+    """A request that was waiting for its turn brings a newer value."""
+    coordinator._full_refresh_needed = request_ == "full"
+    async with EedomusClient._global_rate_limit_lock:
+        if request_ == "read":
+            await call({"periph_id": SELECT_ID})
+            task = coordinator._read_task
+        else:
+            task = hass.async_create_task(coordinator.async_refresh())
+        await asyncio.sleep(0)
+        await call({"periph_id": SELECT_ID, "value": "2"})
+        box.update(SELECT_ID, last_value="0")
+    await task
+    await hass.async_block_till_done()
+    assert hass.states.get(f"select.eedomus_{SELECT_ID}").state == "None"
 
 
 async def test_failed_read(

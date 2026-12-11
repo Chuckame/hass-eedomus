@@ -141,6 +141,10 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # Time of the latest attempt, and number of successes
         self._last_full_refresh = time.monotonic()
         self.full_refresh_count = 0
+        # Time of the first failure of the polls in a row, None if none failed
+        self._failing_since: float | None = None
+        # Time when the latest full refresh asked for the values
+        self._values_asked_at = 0.0
         # Peripherals whose value was pushed by the box, and when
         self._pushed_at: dict[str, float] = {}
         # Peripherals to read, and the task that does it
@@ -929,6 +933,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             peripherals_caract_response.get("_raw_data_size_bytes", 0)
         )
         self._endpoint_call_counts["get_periph_caract"] += 1
+        self._values_asked_at = peripherals_caract_response.get("_sent_at", 0.0)
 
         _LOGGER.debug(
             "📊 Endpoint metrics - "
@@ -1033,6 +1038,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                     _LOGGER.error("Invalid peripheral data: %s", item)
                     continue
                 box_data.setdefault(str(item["periph_id"]), {}).update(item)
+        # The values come with the last request
+        since = max(since, self._values_asked_at)
 
         # Initialize the aggregated dictionary
         aggregated_data = self.data
@@ -1151,7 +1158,9 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         history_states = 0
         for periph_id, periph_data in _caract_items(response):
             if self.data and periph_id in self.data:
-                self._merge_values(periph_id, periph_data, since)
+                self._merge_values(
+                    periph_id, periph_data, response.get("_sent_at", since)
+                )
                 processed_devices += 1
             elif periph_id not in self.ignored_peripherals:
                 # The next full refresh will add it
@@ -1241,6 +1250,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 self._to_read.clear()
                 since = time.monotonic()
                 response = await self.client.get_periph_caract(periph_ids)
+                since = response.get("_sent_at", since)
                 for periph_id, periph_data in _caract_items(response):
                     if periph_id in self.data:
                         self._merge_values(periph_id, periph_data, since)

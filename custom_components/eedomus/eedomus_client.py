@@ -148,6 +148,7 @@ class EedomusClient:
             if time_since_last < self.min_request_delay:
                 await asyncio.sleep(self.min_request_delay - time_since_last)
 
+            sent_at = time.monotonic()
             try:
                 async with asyncio.timeout(self.http_request_timeout):
                     async with self.session.get(url, params=params) as resp:
@@ -194,6 +195,8 @@ class EedomusClient:
                             response_data["success"] = 1
                             # Add raw data size for volume tracking
                             response_data["_raw_data_size_bytes"] = len(raw_data)
+                            # What the box tells is at least that recent
+                            response_data["_sent_at"] = sent_at
                             return response_data
 
                         except json.JSONDecodeError:
