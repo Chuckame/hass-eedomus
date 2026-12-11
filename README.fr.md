@@ -168,6 +168,16 @@ Par sécurité, rien n'est retiré quand la box ne répond pas correctement, ou 
 
 L'option `auto_cleanup` désactive ce comportement.
 
+### Périphériques sans valeur
+
+| Sur la box | Dans Home Assistant |
+|------------|---------------------|
+| Valeur vide | `unknown` (inconnu) |
+| Valeur ou texte indiquant que le périphérique est injoignable (`unreachable`, `Non joignable`, `-9999`) | `unavailable` (indisponible) |
+| Dernière valeur connue | Cette valeur |
+
+L'API eedomus ne dit pas qu'un périphérique ne communique plus : la box continue d'indiquer sa dernière valeur et son dernier niveau de batterie, et Home Assistant aussi.
+
 ### Périphériques ignorés
 
 Sélectionnez dans **Périphériques à ignorer** ceux que vous ne voulez pas dans Home Assistant : ils n'ont aucune entité (capteurs de batterie et d'historique compris), leur historique n'est pas importé, et ce que Home Assistant en avait déjà (entités, appareil, état de l'import d'historique) est retiré à l'enregistrement des options. Rien n'est supprimé sur la box. Désélectionnez un périphérique pour le retrouver.

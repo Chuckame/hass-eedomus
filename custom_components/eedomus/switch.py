@@ -10,6 +10,7 @@ from .const import COORDINATOR, DOMAIN
 from .entity import EedomusEntity
 from .light_or_switch import CHOSEN_KEY
 from .log import get_logger
+from .value_resolver import has_no_value
 
 _LOGGER = get_logger(__name__)
 
@@ -196,6 +197,9 @@ class EedomusSwitch(EedomusEntity, SwitchEntity):
                 f"Cannot get switch state: peripheral data not found for {self._periph_id}"
             )
             return False
+
+        if has_no_value(periph_data):
+            return None
 
         value = periph_data.get("last_value")
         _LOGGER.debug(

@@ -41,6 +41,16 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
   brings them back. Nothing is deleted on the box, and the entities of the
   other peripherals do not change, except for an RGBW light, which loses its
   color when one of its channels is ignored
+- A peripheral without a value on the box is `unknown`, and one the box
+  reports as unreachable (`unreachable`, `Non joignable`, `-9999`) is
+  `unavailable`. Such a light was shown on at full brightness, a switch off
+  and a shutter closed at 0%, and thermostats and selects without a value
+  were unavailable
+- Thermostats and selects become unavailable when the box is down, like the
+  other entities
+- An RGBW light turned on from the box no longer stays off in Home
+  Assistant, and one whose level is not a number no longer prevents the
+  lights from being created
 - Faster states: a poll is now a single request that reads every value,
   sensors included, instead of three. `scan_interval` goes down to 5
   seconds (less is refused). The rest (names, rooms, value lists,

@@ -335,6 +335,16 @@ As a safeguard, nothing is removed when the box does not answer properly, or whe
 
 The `auto_cleanup` option turns this off.
 
+### Peripherals without a value
+
+| On the box | In Home Assistant |
+|------------|-------------------|
+| Empty value | `unknown` |
+| Value or text that says the peripheral cannot be reached (`unreachable`, `Non joignable`, `-9999`) | `unavailable` |
+| Last known value | That value |
+
+The eedomus API does not tell that a peripheral stopped communicating: the box goes on reporting its last value and its last battery level, and so does Home Assistant.
+
 ### Ignored peripherals
 
 Select in **Peripherals to ignore** those you do not want in Home Assistant: they get no entity (battery and history sensors included), their history is not imported, and what Home Assistant already had of them (entities, device, history import state) is removed when the options are saved. Nothing is deleted on the box. Unselect a peripheral to get it back.
