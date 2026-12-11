@@ -140,6 +140,16 @@ EXEMPTIONS: List[Exemption] = [
     ),
     Exemption(
         file="custom_components/eedomus/climate.py",
+        literal='"arret"',
+        reason="data matcher: French words of the values of the box",
+    ),
+    Exemption(
+        file="custom_components/eedomus/climate.py",
+        literal='"confort"',
+        reason="data matcher: French words of the values of the box",
+    ),
+    Exemption(
+        file="custom_components/eedomus/climate.py",
         literal='"Confort, Eco, Hors Gel, Arret"',
         reason=(
             "data value: the box reports the French HVAC mode names "

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import datetime
 
 from homeassistant.components.climate import ClimateEntity
@@ -16,8 +18,46 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import COORDINATOR, DOMAIN
 from .entity import EedomusEntity
 from .log import get_logger
+from .value_resolver import value_text
 
 _LOGGER = get_logger(__name__)
+
+# Words that tell the mode in the values of the box, without their accents
+_OFF_WORDS = {
+    "arret",
+    "arrete",
+    "desactive",
+    "desactiver",
+    "eteint",
+    "off",
+    "pause",
+    "stop",
+}
+_HEAT_WORDS = {
+    "chauffage",
+    "comfort",
+    "confort",
+    "eco",
+    "gel",  # Frost protection
+    "heat",
+    "marche",
+    "on",
+    "reduit",
+    "reprendre",
+    "resume",
+}
+
+
+def hvac_mode_of(text: str) -> HVACMode | None:
+    """Return the mode that the text of a value tells, None if it does not."""
+    text = unicodedata.normalize("NFKD", text.strip().lower())
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    words = set(re.findall("[a-z]+", text))
+    if text == "0" or words & _OFF_WORDS:
+        return HVACMode.OFF
+    if text == "1" or words & _HEAT_WORDS:
+        return HVACMode.HEAT
+    return None
 
 
 async def async_setup_entry(
@@ -97,6 +137,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
         self._attr_precision = entity_specifics.get("precision", 0.5)
 
         # Initialize default values
+        self._attr_hvac_mode = None
         self._attr_target_temperature = 19.0  # Default target temperature
         self._attr_current_temperature = None  # Will be set if available
 
@@ -289,42 +330,24 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
         """Update the climate state from eedomus data."""
         periph_data = self._get_periph_data() or {}
 
-        # Map eedomus values to Home Assistant HVAC modes
-        current_value = periph_data.get("last_value", "")
-
-        # Improved HVAC mode mapping based on usage_id
+        # The mode is the one the value list describes; a value that does not
+        # tell it leaves the mode as it is
         usage_id = periph_data.get("usage_id", "")
-
-        # For temperature setpoints (usage_id=15), the value is typically the temperature
-        if usage_id == "15":
-            # For temperature setpoints, last_value is usually the target temperature
-            if current_value.replace(".", "").isdigit():
-                self._attr_hvac_mode = HVACMode.HEAT
-            else:
-                self._attr_hvac_mode = HVACMode.OFF
-        # For fil pilote heating (usage_id=19,20,38)
-        elif usage_id in ["19", "20", "38"]:
-            if current_value in ["1", "on", "heat", "chauffage", "marche"]:
-                self._attr_hvac_mode = HVACMode.HEAT
-            else:
-                self._attr_hvac_mode = HVACMode.OFF
-        # Default mapping
-        else:
-            if current_value in ["1", "on", "heat"]:
-                self._attr_hvac_mode = HVACMode.HEAT
-            else:
-                self._attr_hvac_mode = HVACMode.OFF
+        value = str(periph_data.get("last_value", ""))
+        mode = hvac_mode_of(value_text(periph_data, value) or value)
+        # Only the value of a temperature setpoint is a temperature
+        is_temperature = usage_id == "15" and value.replace(".", "").isdigit()
+        if mode is None and is_temperature:
+            mode = HVACMode.HEAT
+        if mode is not None:
+            self._attr_hvac_mode = mode
 
         # Try to get target temperature if available
         target_temp = None
         if "target_temperature" in periph_data:
             target_temp = float(periph_data["target_temperature"])
-        elif (
-            "last_value" in periph_data
-            and periph_data["last_value"].replace(".", "").isdigit()
-        ):
-            # If last_value looks like a temperature
-            target_temp = float(periph_data["last_value"])
+        elif is_temperature and mode is HVACMode.HEAT:
+            target_temp = float(value)
 
         if target_temp is not None:
             self._attr_target_temperature = target_temp
