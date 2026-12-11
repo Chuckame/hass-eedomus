@@ -245,6 +245,37 @@ async def test_outage_logged_once(
     )
 
 
+class TestEverythingIgnored:
+    """Every peripheral may be ignored."""
+
+    @pytest.fixture
+    def entry_options(self, box: FakeEedomusBox) -> dict[str, Any]:
+        """Ignore every peripheral of the box."""
+        return {"ignored_peripherals": list(box.peripherals)}
+
+    @pytest.mark.parametrize("full", [True, False])
+    @pytest.mark.parametrize("failure", [None, "timeout"])
+    async def test_no_data(
+        self,
+        box: FakeEedomusBox,
+        coordinator,
+        poll,
+        caplog: pytest.LogCaptureFixture,
+        failure: str | None,
+        full: bool,
+    ) -> None:
+        """There is no data, which is not worth a warning."""
+        if failure:
+            box.fail(failure)
+        caplog.clear()
+        for _ in range(2):
+            coordinator._full_refresh_needed = full
+            await poll()
+            assert coordinator.data == {}
+        if not failure:
+            assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
 class TestClimate:
     """A thermostat follows the values of the box."""
 

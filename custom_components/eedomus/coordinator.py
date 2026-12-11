@@ -809,11 +809,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                     elapsed,
                     len(self.data) if hasattr(self, "data") and self.data else 0,
                 )
-                # Return last known good data if available
-                if hasattr(self, "data") and self.data:
-                    return self.data
-                # If no data available, return empty success response
-                return {"success": 1, "body": []}
+                # Return last known good data, none if every peripheral is ignored
+                return self.data or {}
             else:
                 # Only once: a box may stay down for long
                 log = (
