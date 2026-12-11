@@ -153,6 +153,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         self.fetched_periph_ids: frozenset[str] | None = None
         # ids of the latest usable answers, None if there was none
         self.box_periph_ids: frozenset[str] | None = None
+        # when the missing peripherals were first found missing (monotonic)
+        self.missing_since: dict[str, float] = {}
         # missing peripherals already reported as too many to be removed
         self.refused_cleanup: frozenset[str] = frozenset()
         # True once the platforms are set up
@@ -922,6 +924,17 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
             self._endpoint_timings["get_periph_caract"],
             self._endpoint_data_sizes["get_periph_caract"] / 1024,
         )
+        # Noted here, because a failed call ends up as an empty list below
+        self.fetched_periph_ids = present_periph_ids(
+            peripherals_response,
+            peripherals_caract_response,
+            peripherals_value_list_response,
+        )
+        if self.fetched_periph_ids is None:
+            # No longer certain that they are missing
+            self.missing_since = {}
+        else:
+            self.box_periph_ids = self.fetched_periph_ids
         if (
             not isinstance(peripherals_response, dict)
             or not isinstance(peripherals_value_list_response, dict)
@@ -947,14 +960,6 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                 peripherals_value_list_response,
             )
             raise UpdateFailed(f"API request failed: {error}")
-        # Noted here, because a failed call ends up as an empty list below
-        self.fetched_periph_ids = present_periph_ids(
-            peripherals_response,
-            peripherals_caract_response,
-            peripherals_value_list_response,
-        )
-        if self.fetched_periph_ids is not None:
-            self.box_periph_ids = self.fetched_periph_ids
         peripherals = peripherals_response.get("body", [])
         peripherals_value_list = peripherals_value_list_response.get("body", [])
         peripherals_caract = peripherals_caract_response.get("body", [])
