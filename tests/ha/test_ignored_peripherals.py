@@ -16,6 +16,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.eedomus import peripheral_cleanup
 from custom_components.eedomus.const import COORDINATOR, DOMAIN
 from custom_components.eedomus.entity import map_device_to_ha_entity
 from custom_components.eedomus.mapping_registry import get_mapping_registry
@@ -260,8 +261,10 @@ class TestIgnored:
         entity_registry: er.EntityRegistry,
         device_registry: dr.DeviceRegistry,
         caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Two deleted out of the seven kept are below the 30% of the cleanup."""
+        monkeypatch.setattr(peripheral_cleanup, "MISSING_DELAY", 0)
         # The device of the ignored parent stays, for an entity of its child
         device = device_registry.async_get_or_create(
             config_entry_id=config_entry.entry_id,
@@ -393,6 +396,28 @@ class TestParents:
         # No empty device is left behind
         assert _devices(hass, init_integration) == devices
         assert not _logged(caplog, logging.ERROR)
+
+    async def test_device_that_is_not_empty(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        entity_registry: er.EntityRegistry,
+    ) -> None:
+        """The device of a child is kept for the helper the user put on it."""
+        await _ignore(hass, init_integration, MULTI_PARENT_ID)
+        child = entity_registry.async_get(
+            _entities(hass, init_integration)[MULTI_CHILD_1_ID]
+        )
+        helper = entity_registry.async_get_or_create(
+            "sensor", "template", "helper", device_id=child.device_id
+        )
+        await hass.async_block_till_done()
+        await _ignore(hass, init_integration)
+
+        assert MULTI_CHILD_1_ID in _devices(hass, init_integration)
+        assert MULTI_CHILD_2_ID not in _devices(hass, init_integration)
+        helper = entity_registry.async_get(helper.entity_id)
+        assert helper.device_id == child.device_id
 
     async def test_other_empty_device(
         self,
