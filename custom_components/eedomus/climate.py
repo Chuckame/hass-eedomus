@@ -18,7 +18,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import COORDINATOR, DOMAIN
 from .entity import EedomusEntity
 from .log import get_logger
-from .value_resolver import value_text
+from .value_resolver import has_no_value, value_text
 
 _LOGGER = get_logger(__name__)
 
@@ -339,7 +339,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
         is_temperature = usage_id == "15" and value.replace(".", "").isdigit()
         if mode is None and is_temperature:
             mode = HVACMode.HEAT
-        if mode is not None:
+        if mode is not None or has_no_value(periph_data):
             self._attr_hvac_mode = mode
 
         # Try to get target temperature if available
@@ -435,11 +435,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
     @property
     def available(self) -> bool:
         """Return True if entity is available."""
-        periph_data = self._get_periph_data()
-        if periph_data is None:
-            return False
-
-        return periph_data.get("last_value", "") != ""
+        return super().available and self._get_periph_data() is not None
 
     async def async_set_temperature(self, **kwargs):
         """Set new target temperature."""

@@ -11,7 +11,7 @@ from homeassistant.components.light import (
     LightEntity,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.util.color import (
     color_rgb_to_rgbw,
     color_rgbw_to_rgb,
@@ -21,6 +21,7 @@ from homeassistant.util.color import (
 from .const import COORDINATOR, DOMAIN
 from .entity import EedomusEntity
 from .log import get_logger
+from .value_resolver import has_no_value
 
 _LOGGER = get_logger(__name__)
 
@@ -175,10 +176,10 @@ class EedomusLight(EedomusEntity, LightEntity):
             )
             return False
 
-        value = device_data.get("last_value")
-        if value is None or value == "None":
-            return False
+        if has_no_value(device_data):
+            return None
 
+        value = device_data.get("last_value")
         # Light is on if value is not "0" (eedomus uses percentage values 0-100)
         return value != "0"
 
@@ -364,14 +365,27 @@ class EedomusRGBWLight(EedomusLight):
                 for child in (self.coordinator.data.get(child_id, {}),)
             ),
         )
+        if has_no_value(self.coordinator.data[self._periph_id]):
+            return None
         return self._global_brightness_percent > 0
+
+    def _read_global_brightness(self) -> int:
+        """Return the level of the parent (0-100), 0 if it has none."""
+        try:
+            return int(self.coordinator.data[self._parent_id].get("last_value", 0))
+        except (TypeError, ValueError):
+            return 0
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Follow the level of the parent, which is_on relies on."""
+        self._global_brightness_percent = self._read_global_brightness()
+        super()._handle_coordinator_update()
 
     @property
     def brightness(self):
         """Return the brightness of the light (average of all channels)."""
-        self._global_brightness_percent = int(
-            self.coordinator.data[self._parent_id].get("last_value", 0)
-        )
+        self._global_brightness_percent = self._read_global_brightness()
 
         return self.percent_to_octal(self._global_brightness_percent)
 
@@ -445,9 +459,7 @@ class EedomusRGBWLight(EedomusLight):
         self._white_percent = safe_extract_value(
             self.coordinator.data.get(white_child, {}).get("last_value", 0)
         )
-        self._global_brightness_percent = int(
-            self.coordinator.data[self._parent_id].get("last_value", 0)
-        )
+        self._global_brightness_percent = self._read_global_brightness()
         _LOGGER.debug(
             "RGBW color '%s' with (%d,%d,%d,%d){%d} - R:%s, G:%s, B:%s, W:%s",
             self.coordinator.data[self._parent_id]["name"],
@@ -492,9 +504,7 @@ class EedomusRGBWLight(EedomusLight):
                 self.coordinator.data[self._parent_id]["name"],
                 self.coordinator.data[self._parent_id],
             )
-            self._global_brightness_percent = int(
-                self.coordinator.data[self._parent_id].get("last_value", 100)
-            )
+            self._global_brightness_percent = self._read_global_brightness()
             if not self._global_brightness_percent > 0:
                 self._global_brightness_percent = 100
 

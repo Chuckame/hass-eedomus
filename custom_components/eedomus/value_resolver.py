@@ -12,6 +12,10 @@ LIST_TYPES = {"list"}
 # eedomus reports -9999 as the "error / no data" entry of a value list
 ERROR_RAW_VALUE = "-9999"
 
+# What the box reports instead of a value for a peripheral it cannot reach
+UNREACHABLE_VALUES = {ERROR_RAW_VALUE, "unreachable"}
+UNREACHABLE_TEXTS = {"non joignable"}
+
 
 def normalize_value_type(value_type: Any) -> str:
     """Return a lower-case value type, "" when unknown."""
@@ -54,6 +58,21 @@ def unit_matches(device_unit: Any, expected: Any) -> bool:
     actual = normalize_unit(device_unit).lower()
     wanted = expected if isinstance(expected, (list, tuple, set)) else [expected]
     return any(normalize_unit(item).lower() == actual for item in wanted)
+
+
+def has_no_value(periph_data: dict) -> bool:
+    """Whether the box has no value for a periph."""
+    value = periph_data.get("last_value")
+    return value is None or str(value).strip() in ("", "None")
+
+
+def is_unreachable(periph_data: dict) -> bool:
+    """Whether the box says, instead of a value, that it cannot reach a periph."""
+    value = str(periph_data.get("last_value", "")).strip()
+    if value.lower() in UNREACHABLE_VALUES:
+        return True
+    # The text of the value list: last_value_text may be the one of another value
+    return (value_text(periph_data, value) or "").lower() in UNREACHABLE_TEXTS
 
 
 def resolve_display_value(periph_data: dict) -> str | None:

@@ -118,32 +118,25 @@ class EedomusCover(EedomusEntity, CoverEntity):
 
     @property
     def is_closed(self):
-        """Return if the cover is closed (position = 0)."""
-        periph_data = self._get_periph_data()
-        if periph_data is None:
-            _LOGGER.warning(
-                f"Cannot get cover position: peripheral data not found for {self._periph_id}"
-            )
-            return True  # Assume closed if data not available
-
-        position = periph_data.get("last_value")
-        return position == "0" or position == 0
+        """Return if the cover is closed (position = 0), None if unknown."""
+        position = self.current_cover_position
+        return None if position is None else position == 0
 
     @property
     def current_cover_position(self):
-        """Return the current position of the cover (0-100)."""
+        """Return the current position of the cover (0-100), None if unknown."""
         periph_data = self._get_periph_data()
         if periph_data is None:
             _LOGGER.warning(
                 f"Cannot get cover position: peripheral data not found for {self._periph_id}"
             )
-            return 0
+            return None
 
         position = periph_data.get("last_value")
         try:
             return int(position)
         except (ValueError, TypeError):
-            return 0
+            return None
 
     async def async_open_cover(self, **kwargs):
         """Open the cover to 100%."""
@@ -208,22 +201,6 @@ class EedomusAggregatedCover(EedomusCover):
                 for child in child_devices
             ),
         )
-
-    @property
-    def current_cover_position(self):
-        """Return the current position of the cover (0-100)."""
-        periph_data = self._get_periph_data(self._parent_id)
-        if periph_data is None:
-            _LOGGER.warning(
-                f"Cannot get cover position: peripheral data not found for parent {self._parent_id}"
-            )
-            return 0
-
-        position = periph_data.get("last_value")
-        try:
-            return int(position)
-        except (ValueError, TypeError):
-            return 0
 
     @property
     def extra_state_attributes(self):

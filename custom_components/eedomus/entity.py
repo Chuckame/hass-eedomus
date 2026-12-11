@@ -17,6 +17,7 @@ from .log import get_logger
 from .mapping_registry import print_mapping_summary, register_device_mapping
 from .mapping_rules import evaluate_conditions
 from .module_models import identify_module
+from .value_resolver import is_unreachable
 
 # Logger first: the manifest-read except below logs through it —
 # assigning it after the try raised NameError exactly when the
@@ -310,6 +311,11 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
         # Use self._periph_id if no periph_id is provided
         periph_id = periph_id or self._periph_id
         return self.coordinator.data.get(periph_id)
+
+    @property
+    def available(self) -> bool:
+        """Return False as well when the box cannot reach the peripheral."""
+        return super().available and not is_unreachable(self._get_periph_data() or {})
 
     @property
     def device_info(self) -> DeviceInfo:

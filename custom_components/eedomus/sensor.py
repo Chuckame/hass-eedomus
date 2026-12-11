@@ -18,7 +18,7 @@ from .entity import (
 from .log import get_logger
 from .text_sensor import EedomusTextSensor
 from .units import sensor_class_and_unit
-from .value_resolver import resolve_display_value
+from .value_resolver import has_no_value, is_unreachable, resolve_display_value
 
 _LOGGER = get_logger(__name__)
 
@@ -459,13 +459,14 @@ class EedomusAggregatedSensor(EedomusSensor):
 
         # Example: sum values from children for energy sensors
         if self._parent_device.get("ha_subtype") == "energy":
-            total = parent_value or 0
+            total = parent_value
             if self.coordinator.data is not None:
                 for child_id in self._child_devices:
                     child_data = self.coordinator.data.get(child_id, {})
-                    child_value = child_data.get("last_value")
+                    if has_no_value(child_data) or is_unreachable(child_data):
+                        continue
                     try:
-                        total += float(child_value or 0)
+                        total = (total or 0) + float(child_data["last_value"])
                     except (ValueError, TypeError):
                         continue
             return total
