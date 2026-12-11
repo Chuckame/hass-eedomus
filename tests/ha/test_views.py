@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.eedomus.const import DOMAIN
 
-from .fake_box import BOX_HOST, FakeEedomusBox
+from .fake_box import BOX_HOST, RELAY_ID, FakeEedomusBox
 
 OTHER_HOST = "192.0.2.20"
 UNKNOWN_HOST = "192.0.2.99"
@@ -90,6 +90,20 @@ async def test_views_follow_the_new_host(
 
     assert await post(WEBHOOK, OTHER_HOST) is HTTPStatus.OK
     assert await post(WEBHOOK, BOX_HOST) is HTTPStatus.FORBIDDEN
+
+
+@pytest.mark.parametrize("action", ["refresh", "partial_refresh"])
+async def test_refresh_updates_the_entities(
+    hass: HomeAssistant,
+    post: Post,
+    box: FakeEedomusBox,
+    init_integration: MockConfigEntry,
+    action: str,
+) -> None:
+    """The entities show the values that the box asked to read."""
+    box.update(RELAY_ID, last_value="100")
+    assert await post(WEBHOOK, BOX_HOST, {"action": action}) is HTTPStatus.OK
+    assert hass.states.get(f"light.eedomus_{RELAY_ID}").state == "on"
 
 
 async def test_unloaded_entry_is_refused(
