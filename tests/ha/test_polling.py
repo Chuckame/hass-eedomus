@@ -245,6 +245,34 @@ async def test_outage_logged_once(
     )
 
 
+class TestClimate:
+    """A thermostat follows the values of the box."""
+
+    @pytest.fixture
+    def box(self, box: FakeEedomusBox) -> FakeEedomusBox:
+        """Add a setpoint and its temperature sensor."""
+        box.add("1000020", "Heating", "15", last_value="19")
+        box.add("1000021", "Room", "7", parent_periph_id="1000020", last_value="18.5")
+        return box
+
+    async def test_poll(self, hass: HomeAssistant, box: FakeEedomusBox, poll) -> None:
+        """The setpoint and the temperature are read at each poll."""
+        box.update("1000020", last_value="21")
+        box.update("1000021", last_value="22")
+        await poll()
+        attributes = _state(hass, "climate", "1000020").attributes
+        assert attributes["temperature"] == 21
+        assert attributes["current_temperature"] == 22
+
+    async def test_unexpected_value(
+        self, box: FakeEedomusBox, poll, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A value that is not a string is not an error."""
+        box.update("1000020", last_value=None)
+        await poll()
+        assert "Unexpected error updating listener" not in caplog.text
+
+
 class TestInterval:
     """The polling interval goes down to 5 seconds."""
 

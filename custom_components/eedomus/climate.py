@@ -10,7 +10,7 @@ from homeassistant.components.climate.const import (
     HVACMode,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import COORDINATOR, DOMAIN
@@ -403,7 +403,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
                     )
                     return
                 except (ValueError, TypeError) as e:
-                    _LOGGER.warning(
+                    _LOGGER.debug(
                         "⚠️ Failed to parse temperature from linked sensor %s: %s",
                         self._linked_temperature_sensor,
                         e,
@@ -684,6 +684,16 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
     def temperature_unit(self) -> str:
         """Return the temperature unit."""
         return self._attr_temperature_unit
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Read the new values of the box before writing the state."""
+        try:
+            self._update_climate_state()
+            self._update_current_temperature()
+        except (AttributeError, TypeError, ValueError) as err:
+            _LOGGER.debug("Unexpected value for %s: %s", self._periph_id, err)
+        super()._handle_coordinator_update()
 
     async def async_update(self) -> None:
         """Update the climate state."""
