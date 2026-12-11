@@ -89,6 +89,9 @@ FULL_REFRESH_INTERVAL = 590
 # CAP-9 (Supervision tab): number of refresh cycles kept in the box
 # metrics circular buffer - the panel's chart horizon.
 METRICS_BUFFER_SIZE = 30
+# Seconds between the starts of two recorded cycles: a minute, less the
+# second by which Home Assistant may be early.
+METRICS_INTERVAL = 59
 
 
 def _caract_items(response: dict) -> list[tuple[str, dict]]:
@@ -197,6 +200,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # sensors only expose the last cycle's scalars. Purely passive
         # capture: never a dependency of the refresh flow (AD-2).
         self._metrics_history: deque = deque(maxlen=METRICS_BUFFER_SIZE)
+        self._metrics_recorded_at: float | None = None
         self._metrics_cycle_start_calls: int | None = None
 
         # History import timing metrics (partial refresh decomposition)
@@ -1423,9 +1427,17 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         dynamic peripheral counts, and the box's own system samples
         (CPU / free space, usage 23 — None when the box has no such
         periph). Only the success paths call this - a timed-out cycle
-        is not a completed cycle and records nothing.
+        is not a completed cycle and records nothing. At most one cycle per
+        minute is recorded, so that fast polls do not shrink the horizon.
         """
         try:
+            start = time.monotonic() - refresh_time
+            if (
+                self._metrics_recorded_at is not None
+                and start - self._metrics_recorded_at < METRICS_INTERVAL
+            ):
+                return
+            self._metrics_recorded_at = start
             baseline = self._metrics_cycle_start_calls
             current = sum(self._endpoint_call_counts.values())
             if baseline is None or current < baseline:
