@@ -13,7 +13,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.eedomus import async_remove_config_entry_device
+from custom_components.eedomus import (
+    async_remove_config_entry_device,
+    peripheral_cleanup,
+)
 from custom_components.eedomus.const import COORDINATOR, DOMAIN
 from custom_components.eedomus.peripheral_cleanup import async_remove_peripherals
 
@@ -39,8 +42,16 @@ ALL = {
     BATTERY_ID,
     SELECT_ID,
 }
+# The real one: the tests do without it
+DELAY = peripheral_cleanup.MISSING_DELAY
 # Above 30% of the default installation
 TOO_MANY = (RELAY_ID, DIMMER_ID, TEMPERATURE_ID)
+
+
+@pytest.fixture(autouse=True)
+def no_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove the peripherals as soon as they are missing (see TestDelay)."""
+    monkeypatch.setattr(peripheral_cleanup, "MISSING_DELAY", 0)
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -413,6 +424,31 @@ class TestParents:
         assert _device(hass, init_integration, MULTI_CHILD_2_ID)
         assert not _problems(caplog)
 
+    async def test_parent_of_disabled_children_removed(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+        full_refresh,
+        entity_registry: er.EntityRegistry,
+    ) -> None:
+        """Entities disabled by the user hold the device too."""
+        entities = _entities(hass, init_integration)
+        for child_id in (MULTI_CHILD_1_ID, MULTI_CHILD_2_ID):
+            entity_registry.async_update_entity(
+                entities[child_id], disabled_by=er.RegistryEntryDisabler.USER
+            )
+        await hass.async_block_till_done()
+        box.remove(MULTI_PARENT_ID)
+        await full_refresh()
+
+        assert MULTI_PARENT_ID not in _periphs(hass, init_integration)
+        device = _device(hass, init_integration, MULTI_PARENT_ID)
+        for child_id in (MULTI_CHILD_1_ID, MULTI_CHILD_2_ID):
+            entity = entity_registry.async_get(entities[child_id])
+            assert entity.device_id == device.id
+            assert entity.disabled_by is er.RegistryEntryDisabler.USER
+
     async def test_parent_and_children_removed(
         self,
         hass: HomeAssistant,
@@ -566,6 +602,100 @@ class TestGuards:
 
         assert _periphs(hass, init_integration) == ALL
         assert len(_refusals(caplog)) == 1
+
+
+class TestDelay:
+    """A peripheral is removed once it has been missing for 15 minutes."""
+
+    @pytest.fixture
+    def clock(self, monkeypatch: pytest.MonkeyPatch) -> list[float]:
+        """Return the time, as a list of one item to be changed."""
+        clock = [1000.0]
+        monkeypatch.setattr(peripheral_cleanup, "MISSING_DELAY", DELAY)
+        monkeypatch.setattr(peripheral_cleanup, "monotonic", lambda: clock[0])
+        return clock
+
+    def test_default(self) -> None:
+        """The other tests do without it."""
+        assert DELAY == 15 * 60
+
+    async def test_during_the_run(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+        full_refresh,
+        clock: list[float],
+    ) -> None:
+        """Each peripheral has its own delay."""
+        box.remove(BATTERY_ID)
+        await full_refresh()
+        clock[0] += 14 * 60
+        box.remove(SELECT_ID)
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL
+
+        clock[0] += 60
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL - {BATTERY_ID}
+
+        clock[0] += 14 * 60
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL - {BATTERY_ID, SELECT_ID}
+
+    async def test_from_the_setup(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+        full_refresh,
+        clock: list[float],
+    ) -> None:
+        """The setup removes nothing yet, whatever came before."""
+        box.remove(BATTERY_ID)
+        await full_refresh()
+        clock[0] += 60 * 60
+        await _reload(hass, init_integration)
+        assert _periphs(hass, init_integration) == ALL
+
+        clock[0] += 15 * 60
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL - {BATTERY_ID}
+
+    @pytest.mark.parametrize("interruption", ["back", "failure", "too many"])
+    async def test_interrupted(
+        self,
+        hass: HomeAssistant,
+        box: FakeEedomusBox,
+        init_integration: MockConfigEntry,
+        full_refresh,
+        clock: list[float],
+        interruption: str,
+    ) -> None:
+        """The delay starts again if there was a doubt in the meantime."""
+        before = dict(box.peripherals)
+        box.remove(BATTERY_ID)
+        await full_refresh()
+
+        clock[0] += 10 * 60
+        if interruption == "back":
+            box.peripherals = dict(before)
+        elif interruption == "failure":
+            box.fail("connection")
+        else:
+            box.remove(*TOO_MANY)
+        await full_refresh()
+
+        clock[0] += 10 * 60
+        box.recover()
+        box.peripherals = dict(before)
+        box.remove(BATTERY_ID)
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL
+
+        clock[0] += 15 * 60
+        await full_refresh()
+        assert _periphs(hass, init_integration) == ALL - {BATTERY_ID}
 
 
 class TestDeviceRemovedByTheUser:

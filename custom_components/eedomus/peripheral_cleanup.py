@@ -10,6 +10,7 @@ to, without any safeguard: deciding is up to its caller.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from time import monotonic
 from typing import Any, NamedTuple
 
 from .const import CONF_AUTO_CLEANUP, COORDINATOR, DEFAULT_AUTO_CLEANUP, DOMAIN
@@ -22,6 +23,10 @@ _LOGGER = get_logger(__name__)
 # Above this share of missing peripherals, the box is more likely to be at
 # fault (reset, restored, half started...) than the user to have cleaned up.
 MAX_MISSING_PERCENT = 30
+
+# Seconds a peripheral must be missing from every answer of the box: one that
+# is starting up may well report only some of them.
+MISSING_DELAY = 15 * 60
 
 
 class CleanupDecision(NamedTuple):
@@ -127,14 +132,25 @@ async def _async_auto_cleanup(hass, entry, coordinator) -> None:
         _LOGGER.warning(
             "%d of the %d known peripherals are missing from the box (%s): this "
             "looks like a problem with the box, so none is removed. If they "
-            "really were deleted, delete their devices from Home Assistant",
+            "really were deleted, reload the integration, then delete their "
+            "devices or entities from Home Assistant",
             len(decision.refused),
             len(known),
             ", ".join(sorted(decision.refused)),
         )
     coordinator.refused_cleanup = decision.refused
-    if decision.remove:
-        await async_remove_peripherals(hass, entry, decision.remove)
+    now = monotonic()
+    coordinator.missing_since = {
+        periph_id: coordinator.missing_since.get(periph_id, now)
+        for periph_id in decision.remove
+    }
+    remove = [
+        periph_id
+        for periph_id, since in coordinator.missing_since.items()
+        if now - since >= MISSING_DELAY
+    ]
+    if remove:
+        await async_remove_peripherals(hass, entry, remove)
 
 
 async def async_remove_peripherals(

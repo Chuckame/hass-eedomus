@@ -126,9 +126,9 @@ Les modules Z-Wave sont nommés grâce à une table dérivée de la base d'appar
 
 ### Périphériques supprimés
 
-La box fait foi : un périphérique supprimé sur la box est retiré de Home Assistant (entités, appareil, état de l'import d'historique) au rafraîchissement complet suivant, ou au démarrage. Rien n'est jamais supprimé sur la box. Chaque retrait est journalisé (`custom_components.eedomus.peripheral_cleanup`, niveau `info`). Un périphérique qui réapparaît sur la box est recréé au rechargement de l'intégration.
+La box fait foi : un périphérique supprimé sur la box est retiré de Home Assistant (entités, appareil, état de l'import d'historique) une fois absent depuis 15 minutes. Rien n'est jamais supprimé sur la box. Chaque retrait est journalisé (`custom_components.eedomus.peripheral_cleanup`, niveau `info`). Un périphérique qui réapparaît sur la box est recréé au rechargement de l'intégration.
 
-Par sécurité, rien n'est retiré quand la box ne répond pas correctement, ou quand plus de 30 % des périphériques manquent d'un coup : un avertissement est journalisé à la place. Si vous en avez réellement supprimé autant, supprimez leurs appareils dans Home Assistant : leur page a un bouton **Supprimer**, qui ne fonctionne que pour les périphériques absents de la box.
+Par sécurité, rien n'est retiré quand la box ne répond pas correctement, ou quand plus de 30 % des périphériques manquent d'un coup : un avertissement est journalisé à la place. Si vous en avez réellement supprimé autant, rechargez l'intégration, puis supprimez leurs appareils (ou leurs entités) dans Home Assistant : la page de l'appareil a un bouton **Supprimer**, qui ne fonctionne que si plus aucun de ses périphériques n'est sur la box.
 
 L'option `auto_cleanup` désactive ce comportement.
 

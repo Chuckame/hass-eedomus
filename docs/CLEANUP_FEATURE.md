@@ -4,7 +4,7 @@
 
 The cleanup feature provides a way to remove unused eedomus entities from your Home Assistant installation. This helps maintain a clean entity registry and improves performance by removing entities that are no longer needed.
 
-Peripherals **deleted on the eedomus box** do not need any of this: they are removed from Home Assistant automatically, with their device, at the next full refresh or at startup (option `auto_cleanup`, on by default). The box is the source of truth and nothing is ever deleted on it. Nothing is removed when the list of peripherals could not be read, or when more than 30% of them are missing at once; in that case, delete their devices from their page in Home Assistant. The services described below are unchanged and only run when you call them.
+Peripherals **deleted on the eedomus box** do not need any of this: they are removed from Home Assistant automatically, with their device, once they have been missing for 15 minutes (option `auto_cleanup`, on by default). The box is the source of truth and nothing is ever deleted on it. Nothing is removed when the list of peripherals could not be read, or when more than 30% of them are missing at once; in that case, delete their devices from their page in Home Assistant. The services described below are unchanged and only run when you call them.
 
 ## What Entities Are Removed?
 
