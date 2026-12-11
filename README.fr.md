@@ -89,6 +89,7 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `relays_as_switch` | booléen | `false` | Expose en interrupteurs les lumières qui ne savent pas varier (voir ci-dessous) |
 | `force_light` | liste | - | Périphériques toujours exposés en lumière |
 | `force_switch` | liste | - | Périphériques toujours exposés en interrupteur |
+| `auto_cleanup` | booléen | `true` | Retire de Home Assistant les périphériques supprimés sur la box (voir ci-dessous) |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
 
 `scan_interval` recommandé : 30-60 s pour tester, 300 s (défaut) en production, 600-900 s pour les grosses installations.
@@ -122,6 +123,14 @@ L'intégration exploite les métadonnées renvoyées par la box :
 - **Batterie** : un seul capteur par appareil, même si le module a plusieurs canaux.
 
 Les modules Z-Wave sont nommés grâce à une table dérivée de la base d'appareils de [Z-Wave JS](https://github.com/zwave-js/zwave-js), Copyright (c) 2018-2024 AlCalzone, [licence MIT](custom_components/eedomus/zwave_models.LICENSE). `scripts/zwave/generate_zwave_models.py` la met à jour.
+
+### Périphériques supprimés
+
+La box fait foi : un périphérique supprimé sur la box est retiré de Home Assistant (entités, appareil, état de l'import d'historique) une fois absent depuis 15 minutes. Rien n'est jamais supprimé sur la box. Chaque retrait est journalisé (`custom_components.eedomus.peripheral_cleanup`, niveau `info`). Un périphérique qui réapparaît sur la box est recréé au rechargement de l'intégration.
+
+Par sécurité, rien n'est retiré quand la box ne répond pas correctement, ou quand plus de 30 % des périphériques manquent d'un coup : un avertissement est journalisé à la place. Si vous en avez réellement supprimé autant, rechargez l'intégration, puis supprimez leurs appareils (ou leurs entités) dans Home Assistant : la page de l'appareil a un bouton **Supprimer**, qui ne fonctionne que si plus aucun de ses périphériques n'est sur la box.
+
+L'option `auto_cleanup` désactive ce comportement.
 
 ## Multi-box
 

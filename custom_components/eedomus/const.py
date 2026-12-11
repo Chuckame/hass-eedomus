@@ -47,6 +47,9 @@ CONF_ENABLE_WEBHOOK = "enable_webhook"
 CONF_ENABLE_PANEL = "enable_panel"
 DEFAULT_ENABLE_PANEL = True  # Panel enabled by default
 CONF_REMOVE_ENTITIES = "remove_entities"
+# Remove from Home Assistant the peripherals deleted on the box
+CONF_AUTO_CLEANUP = "auto_cleanup"
+DEFAULT_AUTO_CLEANUP = True
 # Action of the options form, never stored in the options
 CONF_RENAME_ENTITY_IDS = "rename_entity_ids"
 # Light or switch (see light_or_switch.py)

@@ -237,6 +237,8 @@ class FakeEedomusBox:
         # Every request received, as (action, query parameters)
         self.calls: list[tuple[str, dict[str, str]]] = []
         self.peripherals: dict[str, dict[str, Any]] = {}
+        # Peripherals that periph.list leaves out
+        self.unlisted: set[str] = set()
         self._failures: dict[str | None, str] = {}
         if peripherals is None:
             peripherals = default_peripherals()
@@ -348,7 +350,8 @@ class FakeEedomusBox:
             return self._json(
                 body=[
                     {key: peripheral[key] for key in _LIST_FIELDS}
-                    for peripheral in self.peripherals.values()
+                    for periph_id, peripheral in self.peripherals.items()
+                    if periph_id not in self.unlisted
                 ]
             )
         if action == "periph.value_list":

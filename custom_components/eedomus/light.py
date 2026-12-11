@@ -357,9 +357,11 @@ class EedomusRGBWLight(EedomusLight):
             self.coordinator.data[self._periph_id].get("last_value", "Unknown"),
             self.coordinator.data[self._periph_id].get("last_value_change", "Unknown"),
             ", ".join(
-                f"{self.coordinator.data[child_id].get('name', child_id)} "
-                f"({self.coordinator.data[child_id].get('usage_name', '?')}-{child_id})[{self.coordinator.data[child_id].get('last_value', '?')} => {self.coordinator.data[child_id].get('last_value_change', '?')}] {self.coordinator.data[child_id].get('ha_entity', '!')}"
+                f"{child.get('name', child_id)} "
+                f"({child.get('usage_name', '?')}-{child_id})[{child.get('last_value', '?')} => {child.get('last_value_change', '?')}] {child.get('ha_entity', '!')}"
                 for child_id in self._child_devices.keys()
+                # {}: deleted on the box
+                for child in (self.coordinator.data.get(child_id, {}),)
             ),
         )
         return self._global_brightness_percent > 0
@@ -432,16 +434,16 @@ class EedomusRGBWLight(EedomusLight):
                 return 0
 
         self._red_percent = safe_extract_value(
-            self.coordinator.data[red_child].get("last_value", 0)
+            self.coordinator.data.get(red_child, {}).get("last_value", 0)
         )
         self._green_percent = safe_extract_value(
-            self.coordinator.data[green_child].get("last_value", 0)
+            self.coordinator.data.get(green_child, {}).get("last_value", 0)
         )
         self._blue_percent = safe_extract_value(
-            self.coordinator.data[blue_child].get("last_value", 0)
+            self.coordinator.data.get(blue_child, {}).get("last_value", 0)
         )
         self._white_percent = safe_extract_value(
-            self.coordinator.data[white_child].get("last_value", 0)
+            self.coordinator.data.get(white_child, {}).get("last_value", 0)
         )
         self._global_brightness_percent = int(
             self.coordinator.data[self._parent_id].get("last_value", 0)

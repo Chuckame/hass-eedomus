@@ -27,6 +27,15 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 - Re-authentication: when the box rejects the API credentials, Home
   Assistant asks for new ones instead of retrying forever. Timeouts and
   connection errors are still retried
+- Peripherals deleted on the box disappear from Home Assistant, once they
+  have been missing for 15 minutes: entities, device and history import state. One
+  way only, nothing is ever deleted on the box, and nothing is removed when
+  the list of peripherals could not be read or when more than 30% of them
+  are missing at once. The new option `auto_cleanup`, on by default, turns
+  it off
+- The device of a peripheral that is no longer on the box can be deleted
+  from its page in Home Assistant
+- Fixed a logging error when a full refresh found a new peripheral
 - The webhook and the API proxy follow a change of address of the box and
   of their options without restarting Home Assistant, and accept every
   configured box (only the first one was)

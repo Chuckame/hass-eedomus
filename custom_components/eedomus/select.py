@@ -193,7 +193,7 @@ class EedomusSelect(EedomusEntity, SelectEntity):
         """Update the select entity state."""
         await super().async_update()
         # Update current option from the latest data
-        self._attr_current_option = self.coordinator.data[self._periph_id].get(
+        self._attr_current_option = (self._get_periph_data() or {}).get(
             "last_value", ""
         )
         _LOGGER.debug(

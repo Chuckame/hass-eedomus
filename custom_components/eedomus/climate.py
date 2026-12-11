@@ -287,7 +287,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
 
     def _update_climate_state(self):
         """Update the climate state from eedomus data."""
-        periph_data = self.coordinator.data[self._periph_id]
+        periph_data = self._get_periph_data() or {}
 
         # Map eedomus values to Home Assistant HVAC modes
         current_value = periph_data.get("last_value", "")

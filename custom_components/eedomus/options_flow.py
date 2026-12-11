@@ -15,6 +15,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import (
     CONF_API_PROXY_DISABLE_SECURITY,
+    CONF_AUTO_CLEANUP,
     CONF_CUSTOM_DEVICES,
     CONF_ENABLE_API_EEDOMUS,
     CONF_ENABLE_API_PROXY,
@@ -35,6 +36,7 @@ from .const import (
     CONF_USE_YAML,
     CONF_YAML_CONTENT,
     DEFAULT_API_PROXY_DISABLE_SECURITY,
+    DEFAULT_AUTO_CLEANUP,
     DEFAULT_CONF_ENABLE_API_EEDOMUS,
     DEFAULT_CONF_ENABLE_API_PROXY,
     DEFAULT_ENABLE_PANEL,
@@ -82,6 +84,7 @@ _OPTION_DEFAULTS = {
     CONF_RELAYS_AS_SWITCH: False,
     CONF_FORCE_LIGHT: [],
     CONF_FORCE_SWITCH: [],
+    CONF_AUTO_CLEANUP: DEFAULT_AUTO_CLEANUP,
 }
 
 
@@ -248,6 +251,9 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_FORCE_SWITCH, description={"suggested_value": switches}
                     ): peripheral_selector(peripherals, switches),
+                    vol.Optional(
+                        CONF_AUTO_CLEANUP, default=current[CONF_AUTO_CLEANUP]
+                    ): bool,
                     vol.Optional(
                         CONF_RENAME_ENTITY_IDS,
                         default=current.get(CONF_RENAME_ENTITY_IDS, False),
