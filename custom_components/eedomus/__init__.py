@@ -53,6 +53,9 @@ from .peripheral_cleanup import (
     async_remove_device,
     async_remove_ignored,
 )
+from .push_webhook import async_ensure_id as async_ensure_webhook_id
+from .push_webhook import async_register as async_register_webhook
+from .push_webhook import is_enabled as is_webhook_enabled
 from .services import async_setup_services
 from .webhook import EedomusWebhookView
 
@@ -307,6 +310,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "Setting up eedomus integration before entry.update_listener: %s",
         entry.update_listeners,
     )
+    # Before the update listener, which would reload the entry
+    if is_webhook_enabled(entry):
+        async_ensure_webhook_id(hass, entry)
+
     # Set up options flow handler
     entry.async_on_unload(entry.add_update_listener(async_update_listener))
 
@@ -634,6 +641,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # too, but only from now on, as the entities were still being added.
         coordinator.auto_cleanup_ready = True
         await async_auto_cleanup(hass, entry, coordinator)
+        if is_webhook_enabled(entry):
+            async_register_webhook(hass, entry, coordinator)
 
     # Note: Configuration manager has been removed - using YAML-based configuration only
     _LOGGER.info("Eedomus integration initialized successfully")

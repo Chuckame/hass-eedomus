@@ -9,7 +9,7 @@ from collections import deque
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -45,6 +45,7 @@ from .mapping_registry import (
     register_device_mapping,
 )
 from .peripheral_cleanup import async_auto_cleanup, present_periph_ids
+from .value_resolver import value_text
 
 _LOGGER = get_logger(__name__)
 
@@ -137,6 +138,11 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # Time of the latest attempt, and number of successes
         self._last_full_refresh = time.monotonic()
         self.full_refresh_count = 0
+        # Peripherals whose value was pushed by the box, and when
+        self._pushed_at: dict[str, float] = {}
+        # Peripherals to read, and the task that does it
+        self._to_read: set[str] = set()
+        self._read_task: asyncio.Task | None = None
         self._all_peripherals = {}
         self._dynamic_peripherals = {}
         # Peripherals the user keeps out of Home Assistant. Read once: changing
@@ -1176,8 +1182,60 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         return self.data
 
     def _merge_values(self, periph_id: str, periph_data: dict, since: float) -> None:
-        """Update a peripheral with data of the box, requested at `since`."""
+        """Update a peripheral with data of the box, requested at `since`.
+
+        A value pushed in the meantime is more recent than the one received.
+        """
+        if self._pushed_at.get(periph_id, 0) >= since:
+            periph_data = {
+                key: value
+                for key, value in periph_data.items()
+                if key not in ("last_value", "last_value_text", "last_value_change")
+            }
         self.data[periph_id].update(periph_data)
+
+    @callback
+    def async_push_value(self, periph_id: str, value: str) -> bool:
+        """Apply a value pushed by the box; return False if it is doubtful.
+
+        Not async_set_updated_data, which would postpone the next poll.
+        """
+        periph = self.data[periph_id]
+        text = value_text(periph, value)
+        if text is None:
+            return False
+        self._pushed_at[periph_id] = time.monotonic()
+        if value != periph.get("last_value"):
+            # Like the box: in local time
+            now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            periph.update(last_value=value, last_value_text=text, last_value_change=now)
+            self.async_update_listeners()
+        return True
+
+    @callback
+    def async_request_read(self, periph_id: str) -> None:
+        """Have the value of a peripheral read in the background.
+
+        What is requested while the box is being read makes a single request.
+        """
+        self._to_read.add(periph_id)
+        if self._read_task is None or self._read_task.done():
+            self._read_task = self.config_entry.async_create_background_task(
+                self.hass, self._async_read(), "eedomus read"
+            )
+
+    async def _async_read(self) -> None:
+        """Read the requested peripherals."""
+        with box_log_context(resolve_box_tag(self.config_entry, self.client)):
+            while self._to_read:
+                periph_ids = ",".join(sorted(self._to_read))
+                self._to_read.clear()
+                since = time.monotonic()
+                response = await self.client.get_periph_caract(periph_ids)
+                for periph_id, periph_data in _caract_items(response):
+                    if periph_id in self.data:
+                        self._merge_values(periph_id, periph_data, since)
+                self.async_update_listeners()
 
     def _is_backfill_eligible(self, periph):
         """Determine if a peripheral is eligible for history backfill.

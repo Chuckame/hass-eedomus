@@ -222,6 +222,7 @@ class TestAsyncSetupEntryWiring:
             "api_host": "192.168.1.10",
             "api_eedomus": True,
             "enable_api_proxy": False,
+            "enable_webhook": False,
         }
         entry.options = {}
         entry.update_listeners = []

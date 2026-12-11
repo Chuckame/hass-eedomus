@@ -169,7 +169,7 @@
       },
       "init": {
         "title": "Eedomus",
-        "description": "Configure the Eedomus integration settings. Use the YAML editor for advanced configuration.",
+        "description": "Configure the Eedomus integration settings. Use the YAML editor for advanced configuration.\n\nURL the box can call when a peripheral changes (see the README). It contains a secret, keep it to yourself; if it starts with a slash, put the address of Home Assistant before it: `{webhook_url}`",
         "data": {
           "api_eedomus": "Enable API Eedomus mode (direct connection)",
           "enable_api_proxy": "Enable API proxy mode",
@@ -179,6 +179,7 @@
           "history": "Enable the history backfill (hourly statistics - see docs/history_backfill.md)",
           "enable_set_value_retry": "Enable retry of refused values",
           "enable_webhook": "Enable webhook",
+          "webhook_box_only": "Only accept webhook calls from the IP address of the box",
           "api_proxy_disable_security": "Disable API proxy security (debug only)",
           "php_fallback_enabled": "Enable PHP fallback for rejected values",
           "php_fallback_script_name": "PHP fallback script name",
@@ -192,6 +193,7 @@
           "rename_entity_ids": "Rename existing entity IDs to eedomus_[API code]"
         },
         "data_description": {
+          "webhook_box_only": "Calls to the URL above are refused when they do not come from the address of the box. Turn it off if the box reaches Home Assistant through a proxy or another network: the secret URL is then the only protection.",
           "relays_as_switch": "Lights that cannot dim (on/off relays) become switch entities; dimmers and RGBW lights stay lights. The name, area and other customizations of the entities are kept, but their ID changes from light.* to switch.* and their history starts again: automations, scripts and dashboards that use them are not rewritten, and calls to light.* services must be changed to switch.*. Unticking the box reverts the change.",
           "force_light": "These peripherals are lights whatever the option above says. Automations calling switch.* services on them must be changed to light.*.",
           "force_switch": "These peripherals are switches whatever the option above says, even if they can dim. Automations calling light.* services on them must be changed to switch.*.",

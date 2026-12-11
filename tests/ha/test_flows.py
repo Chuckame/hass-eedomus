@@ -24,6 +24,7 @@ RUNTIME_DEFAULTS = {
     "scan_interval": 300,
     "enable_set_value_retry": True,
     "enable_webhook": True,
+    "webhook_box_only": True,
     "api_proxy_disable_security": False,
     "php_fallback_enabled": False,
     "php_fallback_script_name": "fallback.php",

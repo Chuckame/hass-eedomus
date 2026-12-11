@@ -44,6 +44,10 @@ CONF_ENABLE_API_PROXY = "enable_api_proxy"
 CONF_API_PROXY_DISABLE_SECURITY = "api_proxy_disable_security"
 CONF_ENABLE_SET_VALUE_RETRY = "enable_set_value_retry"
 CONF_ENABLE_WEBHOOK = "enable_webhook"
+# Webhook called by the box (push_webhook.py); its id is a secret
+CONF_WEBHOOK_ID = "webhook_id"
+CONF_WEBHOOK_BOX_ONLY = "webhook_box_only"
+DEFAULT_WEBHOOK_BOX_ONLY = True
 CONF_ENABLE_PANEL = "enable_panel"
 DEFAULT_ENABLE_PANEL = True  # Panel enabled by default
 CONF_REMOVE_ENTITIES = "remove_entities"

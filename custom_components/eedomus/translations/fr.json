@@ -169,7 +169,7 @@
       },
       "init": {
         "title": "Eedomus",
-        "description": "Configurez les paramètres de l'intégration Eedomus. Utilisez l'éditeur YAML pour une configuration avancée.",
+        "description": "Configurez les paramètres de l'intégration Eedomus. Utilisez l'éditeur YAML pour une configuration avancée.\n\nURL que la box peut appeler quand un périphérique change (voir le README). Elle contient un secret, gardez-la pour vous ; si elle commence par une barre oblique, ajoutez l'adresse de Home Assistant devant : `{webhook_url}`",
         "data": {
           "api_eedomus": "Activer le mode API Eedomus (connexion directe)",
           "enable_api_proxy": "Activer le mode proxy API",
@@ -179,6 +179,7 @@
           "history": "Activer le backfill d'historique (statistics horaires - voir docs/history_backfill.md)",
           "enable_set_value_retry": "Activer la nouvelle tentative des valeurs refusées",
           "enable_webhook": "Activer le webhook",
+          "webhook_box_only": "N'accepter les appels du webhook que depuis l'adresse IP de la box",
           "api_proxy_disable_security": "Désactiver la sécurité de l'API proxy (débogage uniquement)",
           "php_fallback_enabled": "Activer le repli PHP pour les valeurs refusées",
           "php_fallback_script_name": "Nom du script de repli PHP",
@@ -192,6 +193,7 @@
           "rename_entity_ids": "Renommer les identifiants d'entité existants en eedomus_[code API]"
         },
         "data_description": {
+          "webhook_box_only": "Les appels à l'URL ci-dessus sont refusés quand ils ne viennent pas de l'adresse de la box. À désactiver si la box joint Home Assistant à travers un proxy ou un autre réseau : l'URL secrète est alors la seule protection.",
           "relays_as_switch": "Les lumières qui ne savent pas varier (relais tout ou rien) deviennent des interrupteurs ; les variateurs et les lumières RGBW restent des lumières. Le nom, la pièce et les autres personnalisations des entités sont conservés, mais leur identifiant passe de light.* à switch.* et leur historique repart de zéro : les automatisations, scripts et tableaux de bord qui les utilisent ne sont pas réécrits, et les appels aux services light.* doivent passer à switch.*. Décocher la case annule le changement.",
           "force_light": "Ces périphériques sont des lumières quoi que dise l'option ci-dessus. Les automatisations qui appellent les services switch.* sur eux doivent passer à light.*.",
           "force_switch": "Ces périphériques sont des interrupteurs quoi que dise l'option ci-dessus, même s'ils savent varier. Les automatisations qui appellent les services light.* sur eux doivent passer à switch.*.",
