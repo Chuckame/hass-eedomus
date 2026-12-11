@@ -77,16 +77,16 @@ Enables the API proxy that allows your eedomus box to query Home Assistant and d
 ### scan_interval
 **Type**: Integer (seconds)
 **Default value**: `300` (5 minutes)
-**Recommended range**: `60-600`
+**Minimum**: `5`
 
-Determines how frequently Home Assistant polls your eedomus box to update device states.
+Determines how frequently Home Assistant polls your eedomus box to update device states. A poll is a single request, whatever the number of peripherals. Names, rooms, value lists and batteries are read about every 10 minutes, whatever the interval.
 
 **Optimization**:
-- **Short interval** (60-120s): Better responsiveness, but increases box load
+- **Short interval** (5-60s): Better responsiveness, but increases box load
 - **Long interval** (300-600s): Less load, but less frequent updates
 - **Recommended balance**: 300 seconds (5 minutes) for most installations
 
-**Note**: Some devices (lights, switches) use webhooks for instant updates and don't depend on this interval.
+**Note**: The peripherals for which the box calls the webhook (see the README) don't depend on this interval.
 
 ---
 
@@ -141,6 +141,16 @@ Enables webhooks for bidirectional communication between eedomus and Home Assist
 - Instant state refresh
 - Triggering Home Assistant actions from eedomus
 - More responsive integration
+
+Also registers the webhook whose URL is shown in the options form (see the README).
+
+---
+
+### webhook_box_only
+**Type**: Boolean
+**Default value**: `True`
+
+Only accepts calls to the webhook of the options form from the IP address of the box (`api_host`). Turn it off if the box reaches Home Assistant through a proxy or another network: the secret URL is then the only protection.
 
 ---
 

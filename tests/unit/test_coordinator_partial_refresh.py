@@ -90,9 +90,8 @@ async def test_partial_refresh_log_decomposition(caplog):
     coordinator.async_fetch_history_chunk = AsyncMock()
     coordinator.async_import_history_chunk = AsyncMock()
     coordinator._full_refresh_needed = False
-    coordinator._last_update_start_time = datetime.now()
 
-    caplog.set_level(logging.INFO, logger="custom_components.eedomus.coordinator")
+    caplog.set_level(logging.DEBUG, logger="custom_components.eedomus.coordinator")
     result = await coordinator._async_update_data()
 
     partial_logs = [
@@ -116,9 +115,8 @@ async def test_partial_refresh_log_reports_zero_history_counts(caplog):
     coordinator.async_fetch_history_chunk = AsyncMock()
     coordinator.async_import_history_chunk = AsyncMock()
     coordinator._full_refresh_needed = False
-    coordinator._last_update_start_time = datetime.now()
 
-    caplog.set_level(logging.INFO, logger="custom_components.eedomus.coordinator")
+    caplog.set_level(logging.DEBUG, logger="custom_components.eedomus.coordinator")
     await coordinator._async_update_data()
 
     partial_logs = [

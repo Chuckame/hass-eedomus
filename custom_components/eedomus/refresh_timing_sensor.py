@@ -47,7 +47,28 @@ async def async_get_eedomus_box_device(hass: HomeAssistant, coordinator) -> Devi
     )
 
 
-class EedomusRefreshTimingSensor(CoordinatorEntity, SensorEntity):
+class FullRefreshEntity(CoordinatorEntity):
+    """Entity updated by the full refreshes only.
+
+    Its state differs at each poll, which would flood the recorder when there
+    is one every few seconds.
+    """
+
+    _last_written = None
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Write the state after a full refresh, or when the box goes or returns."""
+        current = (
+            self.coordinator.full_refresh_count,
+            self.coordinator.last_update_success,
+        )
+        if current != self._last_written:
+            self._last_written = current
+            super()._handle_coordinator_update()
+
+
+class EedomusRefreshTimingSensor(FullRefreshEntity, SensorEntity):
     """Base class for refresh timing sensors."""
 
     def __init__(self, coordinator, sensor_type: str, unit: str, icon: str):

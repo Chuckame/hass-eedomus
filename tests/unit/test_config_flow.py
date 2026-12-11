@@ -47,7 +47,7 @@ class TestAsyncStepUserErrors:
     CASES = [
         ({"api_host": "  "}, {"api_host": "empty_api_host"}),
         ({"api_host": ""}, {"api_host": "empty_api_host"}),
-        ({"scan_interval": 10}, {"scan_interval": "invalid_scan_interval"}),
+        ({"scan_interval": 4}, {"scan_interval": "invalid_scan_interval"}),
         (
             {"http_request_timeout": 200},
             {"http_request_timeout": "invalid_http_timeout"},

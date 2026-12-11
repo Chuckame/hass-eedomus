@@ -56,6 +56,7 @@ from .const import (
     DEFAULT_REMOVE_ENTITIES,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    MIN_SCAN_INTERVAL,
 )
 from .eedomus_client import EedomusClient, is_auth_error
 from .entity import _get_config_value
@@ -241,9 +242,9 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         # Validate scan interval (validate even outside API Eedomus mode)
         scan_interval = data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-        if scan_interval < 30:
+        if scan_interval < MIN_SCAN_INTERVAL:
             raise EedomusValidationError(
-                "Scan interval must be at least 30 seconds",
+                f"Scan interval must be at least {MIN_SCAN_INTERVAL} seconds",
                 error_key="invalid_scan_interval",
                 error_field=CONF_SCAN_INTERVAL,
             )

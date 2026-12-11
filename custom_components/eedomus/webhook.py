@@ -75,6 +75,8 @@ class EedomusWebhookView(HomeAssistantView):
                     await coordinator._async_full_refresh()
                 if data.get("action") == "partial_refresh":
                     await coordinator._async_partial_refresh()
+                # These methods only update the data: tell the entities
+                coordinator.async_update_listeners()
                 if data.get("action") == "reload":
                     _LOGGER.info("Reloading eedomus integration")
                     await hass.config_entries.async_reload(config_entry.entry_id)

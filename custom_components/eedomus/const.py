@@ -44,6 +44,10 @@ CONF_ENABLE_API_PROXY = "enable_api_proxy"
 CONF_API_PROXY_DISABLE_SECURITY = "api_proxy_disable_security"
 CONF_ENABLE_SET_VALUE_RETRY = "enable_set_value_retry"
 CONF_ENABLE_WEBHOOK = "enable_webhook"
+# Webhook called by the box (push_webhook.py); its id is a secret
+CONF_WEBHOOK_ID = "webhook_id"
+CONF_WEBHOOK_BOX_ONLY = "webhook_box_only"
+DEFAULT_WEBHOOK_BOX_ONLY = True
 CONF_ENABLE_PANEL = "enable_panel"
 DEFAULT_ENABLE_PANEL = True  # Panel enabled by default
 CONF_REMOVE_ENTITIES = "remove_entities"
@@ -92,6 +96,7 @@ DEFAULT_REMOVE_ENTITIES = False  # Remove entities on uninstall disabled by defa
 
 DEFAULT_API_PROXY_DISABLE_SECURITY = False  # Security enabled by default
 DEFAULT_SCAN_INTERVAL = 300  # 5 minutes
+MIN_SCAN_INTERVAL = 5
 DEFAULT_PHP_FALLBACK_ENABLED = False  # PHP fallback disabled by default
 DEFAULT_PHP_FALLBACK_SCRIPT_NAME = "fallback.php"  # Default script name
 DEFAULT_PHP_FALLBACK_TIMEOUT = 5  # 5 seconds timeout for PHP fallback script

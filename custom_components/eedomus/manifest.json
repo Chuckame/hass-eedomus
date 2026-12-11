@@ -12,6 +12,7 @@
         "frontend",
         "http",
         "panel_custom",
+        "webhook",
         "websocket_api"
     ],
     "documentation": "https://github.com/Dan4Jer/hass-eedomus/blob/main/docs/OPTIONS_DOCUMENTATION.md",

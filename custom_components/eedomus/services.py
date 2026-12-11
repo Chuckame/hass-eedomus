@@ -109,6 +109,7 @@ async def async_setup_services(hass: HomeAssistant, coordinator) -> None:
         for coord in coordinators:
             with box_log_context(_coordinator_box_tag(coord)):
                 try:
+                    coord._full_refresh_needed = True
                     await coord.async_request_refresh()
                 except Exception as err:
                     box_title = getattr(

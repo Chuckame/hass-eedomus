@@ -175,7 +175,7 @@ def _battery_level(periph) -> int | None:
     try:
         level = int(battery)
     except ValueError:
-        _LOGGER.warning(
+        _LOGGER.debug(
             "Invalid battery level for %s: %s", periph.get("name", "unknown"), battery
         )
         return None

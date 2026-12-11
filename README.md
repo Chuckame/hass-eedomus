@@ -243,10 +243,11 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 |--------|------|---------|-------------|
 | `api_eedomus` | boolean | `true` | Pull mode via eedomus API |
 | `enable_api_proxy` | boolean | `false` | Push mode via webhook |
-| `enable_webhook` | boolean | `true` | Register the webhook endpoint (needed by proxy mode) |
+| `enable_webhook` | boolean | `true` | Register the webhook endpoints (needed by proxy mode) |
+| `webhook_box_only` | boolean | `true` | Only accept the box's IP address on the webhook of the entry (see below) |
 | `enable_history` | boolean | `false` | Import historical values from the eedomus cloud |
 | `history_peripherals_per_scan` | integer | `5` | Peripherals processed per history scan (rate limiting) |
-| `scan_interval` | integer | `300` | Polling interval in seconds |
+| `scan_interval` | integer | `300` | Polling interval in seconds, 5 at least (see below) |
 | `enable_set_value_retry` | boolean | `true` | Retry values rejected by the box |
 | `api_proxy_disable_security` | boolean | `false` | Disable IP validation of webhook calls (debug only, not recommended) |
 | `php_fallback_enabled` | boolean | `false` | PHP script fallback for rejected values |
@@ -260,7 +261,41 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `auto_cleanup` | boolean | `true` | Remove from Home Assistant the peripherals deleted on the box (see below) |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
 
-Recommended `scan_interval`: 30-60s for testing, 300s (default) for production, 600-900s for large installations.
+### Faster states
+
+#### Polling interval
+
+Each poll is a single request to the box that reads the value of every peripheral, so `scan_interval` can go down to 5 seconds. What changes rarely (names, rooms, value lists, batteries, new and deleted peripherals) is read about every 10 minutes whatever the interval, at startup, and by the `eedomus.refresh` service.
+
+Requests are at least 0.6 s apart, all boxes together: with several boxes, or a box that takes seconds to answer, prefer 10 to 30 seconds.
+
+When the box answers with an error or cannot be reached, the entities keep their state for 30 seconds before they become unavailable: a single failed poll changes nothing. An answer that takes too long never makes them unavailable.
+
+#### Webhook called by the box
+
+The box can also tell Home Assistant that a peripheral has just changed. Each box has its own webhook, available in pull mode when `enable_webhook` is on; **Configure** shows its URL, such as `http://<HA address>:8123/api/webhook/<id>`.
+
+In the eedomus interface, for each peripheral to follow:
+
+1. Add an **HTTP actuator** whose URL is the one of the webhook followed by `?periph_id=<API code of the peripheral>`, with the GET method.
+2. Add a **rule** that triggers when the peripheral changes, and whose action is this actuator.
+
+```
+http://<HA address>:8123/api/webhook/<id>?periph_id=1234567
+```
+
+Home Assistant answers at once, then reads the value of this peripheral from the box. Calls for the same peripheral in quick succession are merged.
+
+To skip that read, add `&value=` with the raw value (`100`, not `On`). The eedomus documentation mentions no placeholder that would put the current value in an HTTP call, so it takes one rule per value, for instance:
+
+```
+...?periph_id=1234567&value=100    rule "becomes On"
+...?periph_id=1234567&value=0      rule "becomes Off"
+```
+
+A value that the peripheral cannot have is ignored and read from the box instead. The parameters may also be sent by POST, as a form or as JSON. Keep polling on: it makes up for the calls that are lost.
+
+**Security**: the id in the URL is a secret, do not publish it. It travels unencrypted if Home Assistant is in plain HTTP, so keep it on your local network: calls from the Internet are dropped. With `webhook_box_only` (on by default), only the address set in `api_host` is accepted; a host name is resolved by Home Assistant. Another address gets an error 403 and a warning in the log, which gives the address. Turn the option off if that address is the one of a reverse proxy, a Docker bridge or a router between the two.
 
 ### Lights and switches
 

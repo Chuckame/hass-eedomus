@@ -35,6 +35,7 @@ from .const import (
     CONF_RENAME_ENTITY_IDS,
     CONF_SCAN_INTERVAL,
     CONF_USE_YAML,
+    CONF_WEBHOOK_BOX_ONLY,
     CONF_YAML_CONTENT,
     DEFAULT_API_PROXY_DISABLE_SECURITY,
     DEFAULT_AUTO_CLEANUP,
@@ -49,7 +50,9 @@ from .const import (
     DEFAULT_PHP_FALLBACK_SCRIPT_NAME,
     DEFAULT_PHP_FALLBACK_TIMEOUT,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_WEBHOOK_BOX_ONLY,
     DEVICE_SCHEMA,
+    MIN_SCAN_INTERVAL,
     UI_OPTIONS_SCHEMA,
     YAML_MAPPING_SCHEMA,
 )
@@ -58,6 +61,7 @@ from .entity_ids import async_rename_entity_ids
 from .light_or_switch import LIGHT_OR_SWITCH
 from .log import get_logger
 from .peripheral_selector import entry_peripherals, peripheral_selector
+from .push_webhook import webhook_url
 
 _LOGGER = get_logger(__name__)
 
@@ -77,6 +81,7 @@ _OPTION_DEFAULTS = {
     CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
     CONF_ENABLE_SET_VALUE_RETRY: DEFAULT_ENABLE_SET_VALUE_RETRY,
     CONF_ENABLE_WEBHOOK: DEFAULT_ENABLE_WEBHOOK,
+    CONF_WEBHOOK_BOX_ONLY: DEFAULT_WEBHOOK_BOX_ONLY,
     CONF_API_PROXY_DISABLE_SECURITY: DEFAULT_API_PROXY_DISABLE_SECURITY,
     CONF_PHP_FALLBACK_ENABLED: DEFAULT_PHP_FALLBACK_ENABLED,
     CONF_PHP_FALLBACK_SCRIPT_NAME: DEFAULT_PHP_FALLBACK_SCRIPT_NAME,
@@ -179,6 +184,8 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
             }
             if set(current[CONF_FORCE_LIGHT]) & set(current[CONF_FORCE_SWITCH]):
                 errors["base"] = "light_and_switch"
+            elif current[CONF_SCAN_INTERVAL] < MIN_SCAN_INTERVAL:
+                errors[CONF_SCAN_INTERVAL] = "invalid_scan_interval"
             else:
                 # An action, not an option: it must never be stored.
                 if current.pop(CONF_RENAME_ENTITY_IDS, False):
@@ -226,6 +233,9 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                         CONF_ENABLE_WEBHOOK, default=current[CONF_ENABLE_WEBHOOK]
                     ): bool,
                     vol.Optional(
+                        CONF_WEBHOOK_BOX_ONLY, default=current[CONF_WEBHOOK_BOX_ONLY]
+                    ): bool,
+                    vol.Optional(
                         CONF_API_PROXY_DISABLE_SECURITY,
                         default=current[CONF_API_PROXY_DISABLE_SECURITY],
                     ): bool,
@@ -270,6 +280,9 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                     ): bool,
                 }
             ),
+            description_placeholders={
+                "webhook_url": webhook_url(self.hass, self._config_entry)
+            },
             errors=errors,
         )
 

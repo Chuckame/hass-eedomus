@@ -164,10 +164,8 @@ async def test_coordinator_refresh_tags_log_lines(caplog):
     the coordinator's client carries the config entry, whose title
     becomes the tag.
     """
-    from datetime import datetime
-    from unittest.mock import MagicMock
-
     client = MagicMock()
+    client.get_periph_caract = AsyncMock(return_value={"success": 1, "body": []})
     client.config_entry = SimpleNamespace(
         title="Salon",
         options={"history": False},
@@ -177,9 +175,8 @@ async def test_coordinator_refresh_tags_log_lines(caplog):
     coordinator.data = {}
     coordinator._dynamic_peripherals = {}
     coordinator._full_refresh_needed = False
-    coordinator._last_update_start_time = datetime.now()
 
-    caplog.set_level(logging.INFO, logger="custom_components.eedomus.coordinator")
+    caplog.set_level(logging.DEBUG, logger="custom_components.eedomus.coordinator")
     await coordinator._async_update_data()
 
     eedomus_records = [

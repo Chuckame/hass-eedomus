@@ -36,6 +36,7 @@ from .const import (
     DEFAULT_REMOVE_ENTITIES,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    MIN_SCAN_INTERVAL,
     PLATFORMS,
 )
 from .coordinator import EedomusDataUpdateCoordinator
@@ -52,6 +53,9 @@ from .peripheral_cleanup import (
     async_remove_device,
     async_remove_ignored,
 )
+from .push_webhook import async_ensure_id as async_ensure_webhook_id
+from .push_webhook import async_register as async_register_webhook
+from .push_webhook import is_enabled as is_webhook_enabled
 from .services import async_setup_services
 from .webhook import EedomusWebhookView
 
@@ -306,6 +310,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "Setting up eedomus integration before entry.update_listener: %s",
         entry.update_listeners,
     )
+    # Before the update listener, which would reload the entry
+    if is_webhook_enabled(entry):
+        async_ensure_webhook_id(hass, entry)
+
     # Set up options flow handler
     entry.async_on_unload(entry.add_update_listener(async_update_listener))
 
@@ -335,7 +343,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
         )
 
-        coordinator = EedomusDataUpdateCoordinator(hass, client, scan_interval)
+        # Former releases accepted any value in the options
+        coordinator = EedomusDataUpdateCoordinator(
+            hass, client, max(scan_interval, MIN_SCAN_INTERVAL)
+        )
 
         # Create main eedomus box device for proper device hierarchy
         try:
@@ -630,6 +641,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # too, but only from now on, as the entities were still being added.
         coordinator.auto_cleanup_ready = True
         await async_auto_cleanup(hass, entry, coordinator)
+        if is_webhook_enabled(entry):
+            async_register_webhook(hass, entry, coordinator)
 
     # Note: Configuration manager has been removed - using YAML-based configuration only
     _LOGGER.info("Eedomus integration initialized successfully")
@@ -654,7 +667,9 @@ async def async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None
         coordinator = hass.data[DOMAIN][entry.entry_id][COORDINATOR]
         new_scan_interval = entry.options.get(CONF_SCAN_INTERVAL)
         if new_scan_interval and hasattr(coordinator, "update_interval"):
-            coordinator.update_interval = timedelta(seconds=new_scan_interval)
+            coordinator.update_interval = timedelta(
+                seconds=max(new_scan_interval, MIN_SCAN_INTERVAL)
+            )
             _LOGGER.info(f"🔄 Updated scan interval to {new_scan_interval} seconds")
 
     hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))

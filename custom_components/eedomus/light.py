@@ -212,7 +212,7 @@ class EedomusLight(EedomusEntity, LightEntity):
             )
             return brightness_octal
         except (ValueError, TypeError):
-            _LOGGER.warning(
+            _LOGGER.debug(
                 "Invalid brightness value '%s' for %s (%s)",
                 brightness_percent,
                 getattr(self, "_attr_name", self._periph_id),

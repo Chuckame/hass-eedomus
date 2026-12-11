@@ -259,6 +259,12 @@ def _install_homeassistant_stubs():
     ha_ws.async_response = _ws_identity_decorator
     ha_ws.websocket_command = _ws_websocket_command
 
+    # homeassistant.components.webhook and the error of its URL generation
+    ha_webhook = module("homeassistant.components.webhook")
+    ha_webhook.async_generate_path = lambda webhook_id: f"/api/webhook/{webhook_id}"
+    ha_network = module("homeassistant.helpers.network")
+    ha_network.NoURLAvailableError = type("NoURLAvailableError", (Exception,), {})
+
     # homeassistant.components.frontend - async_remove_panel removes the
     # sidebar panel at integration teardown
     ha_frontend = module("homeassistant.components.frontend")

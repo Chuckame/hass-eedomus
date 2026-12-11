@@ -15,12 +15,14 @@ exercised through the EedomusUIService handler invoked directly with
 a mock connection (same pattern as test_ui_service.py).
 """
 
+import time
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+import custom_components.eedomus.coordinator as coordinator_module
 from custom_components.eedomus.const import COORDINATOR
 from custom_components.eedomus.coordinator import (
     METRICS_BUFFER_SIZE,
@@ -33,6 +35,12 @@ pytestmark = pytest.mark.unit
 ENTRY_ID = "01METRICS"
 
 
+@pytest.fixture
+def every_cycle(monkeypatch):
+    """Record the cycles however close they are."""
+    monkeypatch.setattr(coordinator_module, "METRICS_INTERVAL", float("-inf"))
+
+
 def make_coordinator(entry_id=ENTRY_ID):
     """Build a coordinator with stubbed hass/client, ready to cycle."""
     client = MagicMock()
@@ -40,8 +48,6 @@ def make_coordinator(entry_id=ENTRY_ID):
     coordinator = EedomusDataUpdateCoordinator(hass=MagicMock(), client=client)
     if entry_id is not None:
         coordinator.config_entry = SimpleNamespace(entry_id=entry_id)
-    # Never trip the full-refresh heuristic mid-test.
-    coordinator._scan_interval = 10**6
     coordinator._full_refresh_needed = False
     coordinator.data = {
         "101": {"periph_id": "101", "name": "Salon"},
@@ -82,7 +88,9 @@ class TestCycleCapture:
     """The buffer feeds on _async_update_data, passively (AD-2)."""
 
     @pytest.mark.asyncio
-    async def test_each_cycle_records_durations_counts_and_call_delta(self):
+    async def test_each_cycle_records_durations_counts_and_call_delta(
+        self, every_cycle
+    ):
         coordinator = make_coordinator()
         stub_partial_refresh(coordinator, calls_per_cycle=2)
 
@@ -173,7 +181,21 @@ class TestCycleCapture:
         coordinator._capture_cycle_metrics(1.0, 0.5)
         assert coordinator._metrics_history[-1]["api_calls"] == 0
 
-    def test_buffer_is_capped_at_the_last_n_cycles(self):
+    def test_one_cycle_per_minute(self):
+        """Fast polls do not shrink the horizon of the chart."""
+        coordinator = make_coordinator()
+        for _ in range(3):
+            coordinator._capture_cycle_metrics(0.5, 0.1)
+        assert len(coordinator._metrics_history) == 1
+        # Counted from the start of the cycles: 3 seconds, then half a second
+        coordinator._metrics_recorded_at = None
+        coordinator._metrics_history.clear()
+        coordinator._capture_cycle_metrics(3, 3)
+        coordinator._metrics_recorded_at -= 60 - 3
+        coordinator._capture_cycle_metrics(0.5, 0.1)
+        assert len(coordinator._metrics_history) == 2
+
+    def test_buffer_is_capped_at_the_last_n_cycles(self, every_cycle):
         coordinator = make_coordinator()
         for index in range(METRICS_BUFFER_SIZE + 5):
             coordinator._capture_cycle_metrics(0.5, 0.1)
@@ -188,7 +210,7 @@ class TestCycleCapture:
 class TestGetBoxMetrics:
     """get_box_metrics renders the series plus the box identity."""
 
-    def test_returns_the_trimmed_payload_the_panel_renders(self):
+    def test_returns_the_trimmed_payload_the_panel_renders(self, every_cycle):
         coordinator = make_coordinator()
         coordinator._capture_cycle_metrics(1.5, 0.5)
         coordinator._capture_cycle_metrics(2.0, 0.75)

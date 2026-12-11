@@ -456,6 +456,11 @@ class TestReauth:
         coordinator._full_refresh_needed = full
         await coordinator.async_refresh()
         await hass.async_block_till_done()
+        if not full:
+            # Confirmed by the next one, which is a full refresh
+            assert _reauth_flows(hass) == []
+            await coordinator.async_refresh()
+            await hass.async_block_till_done()
         assert coordinator.last_update_success is False
 
         box.recover()
@@ -481,6 +486,7 @@ class TestReauth:
         """
         coordinator = hass.data[DOMAIN][init_integration.entry_id][COORDINATOR]
         box.fail("auth")
+        coordinator._full_refresh_needed = True
         await coordinator.async_refresh()
         await hass.async_block_till_done()
 

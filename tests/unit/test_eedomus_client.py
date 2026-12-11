@@ -231,3 +231,26 @@ class TestHistoryEndpointResolution:
     def test_absent_history_api_host_resolves_to_none(self):
         client = make_client()
         assert client.history_api_host is None
+
+
+class TestFailureLog:
+    """Reads of the box that fail in a row are logged once."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("kwargs", "errors"),
+        [
+            ({}, 1),
+            # A command, and the history of the cloud
+            ({"use_set": True}, 3),
+            ({"url": "http://cloud.example/"}, 3),
+        ],
+    )
+    async def test_errors(self, caplog, kwargs, errors):
+        client = make_client()
+        client.min_request_delay = 0
+        client.session.get = MagicMock(side_effect=RuntimeError("down"))
+        for _ in range(3):
+            await client.fetch_data("periph.caract", **kwargs)
+        assert [r.levelname for r in caplog.records].count("ERROR") == errors
+        assert client._read_failed is (errors == 1)

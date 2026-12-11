@@ -76,10 +76,11 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 |--------|------|--------|-------------|
 | `api_eedomus` | booléen | `true` | Mode pull via l'API eedomus |
 | `enable_api_proxy` | booléen | `false` | Mode push via webhook |
-| `enable_webhook` | booléen | `true` | Enregistre l'endpoint webhook (requis par le mode proxy) |
+| `enable_webhook` | booléen | `true` | Enregistre les endpoints webhook (requis par le mode proxy) |
+| `webhook_box_only` | booléen | `true` | N'accepte que l'adresse IP de la box sur le webhook de l'instance (voir ci-dessous) |
 | `enable_history` | booléen | `false` | Import des valeurs historiques du cloud eedomus |
 | `history_peripherals_per_scan` | entier | `5` | Périphériques traités par scan d'historique (cadencement) |
-| `scan_interval` | entier | `300` | Intervalle de polling en secondes |
+| `scan_interval` | entier | `300` | Intervalle de polling en secondes, 5 au minimum (voir ci-dessous) |
 | `enable_set_value_retry` | booléen | `true` | Retry des valeurs rejetées par la box |
 | `api_proxy_disable_security` | booléen | `false` | Désactive la validation IP des webhooks (debug uniquement, déconseillé) |
 | `php_fallback_enabled` | booléen | `false` | Fallback par script PHP pour les valeurs rejetées |
@@ -93,7 +94,41 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `auto_cleanup` | booléen | `true` | Retire de Home Assistant les périphériques supprimés sur la box (voir ci-dessous) |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
 
-`scan_interval` recommandé : 30-60 s pour tester, 300 s (défaut) en production, 600-900 s pour les grosses installations.
+### Des états plus rapides
+
+#### Intervalle de polling
+
+Chaque interrogation est une seule requête à la box, qui lit la valeur de tous les périphériques : `scan_interval` peut descendre à 5 secondes. Ce qui change rarement (noms, pièces, listes de valeurs, batteries, périphériques ajoutés et supprimés) est lu environ toutes les 10 minutes quel que soit l'intervalle, au démarrage, et par le service `eedomus.refresh`.
+
+Les requêtes sont espacées d'au moins 0,6 s, toutes box confondues : avec plusieurs box, ou une box qui met des secondes à répondre, préférez 10 à 30 secondes.
+
+Quand la box répond par une erreur ou est injoignable, les entités gardent leur état pendant 30 secondes avant de devenir indisponibles : une seule interrogation en échec ne change rien. Une réponse trop lente ne les rend jamais indisponibles.
+
+#### Webhook appelé par la box
+
+La box peut aussi signaler à Home Assistant qu'un périphérique vient de changer. Chaque box a son webhook, disponible en mode pull quand `enable_webhook` est activé ; **Configurer** affiche son URL, de la forme `http://<adresse de HA>:8123/api/webhook/<id>`.
+
+Dans l'interface eedomus, pour chaque périphérique à suivre :
+
+1. Ajoutez un **actionneur HTTP** dont l'URL est celle du webhook suivie de `?periph_id=<code API du périphérique>`, avec la méthode GET.
+2. Ajoutez une **règle** déclenchée quand le périphérique change, et dont l'action est cet actionneur.
+
+```
+http://<adresse de HA>:8123/api/webhook/<id>?periph_id=1234567
+```
+
+Home Assistant répond tout de suite, puis lit la valeur de ce périphérique sur la box. Les appels rapprochés pour un même périphérique sont regroupés.
+
+Pour éviter cette lecture, ajoutez `&value=` avec la valeur brute (`100`, pas `On`). La documentation eedomus ne mentionne aucune variable qui mettrait la valeur actuelle dans un appel HTTP : il faut donc une règle par valeur, par exemple :
+
+```
+...?periph_id=1234567&value=100    règle « devient On »
+...?periph_id=1234567&value=0      règle « devient Off »
+```
+
+Une valeur que le périphérique ne peut pas avoir est ignorée, et lue sur la box à la place. Les paramètres peuvent aussi être envoyés en POST, sous forme de formulaire ou de JSON. Gardez le polling : il rattrape les appels perdus.
+
+**Sécurité** : l'id présent dans l'URL est un secret, ne le publiez pas. Il circule en clair si Home Assistant est en HTTP simple, restez donc sur votre réseau local : les appels venant d'Internet sont rejetés. Avec `webhook_box_only` (activé par défaut), seule l'adresse définie dans `api_host` est acceptée ; un nom d'hôte est résolu par Home Assistant. Une autre adresse reçoit une erreur 403 et un avertissement dans le journal, qui donne l'adresse. Désactivez l'option si cette adresse est celle d'un reverse proxy, d'un pont Docker ou d'un routeur entre les deux.
 
 ### Lumières et interrupteurs
 

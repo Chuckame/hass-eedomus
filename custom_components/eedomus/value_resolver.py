@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 NUMERIC_TYPES = {"float", "int", "integer", "number", "numeric", "decimal"}
@@ -82,3 +83,19 @@ def resolve_display_value(periph_data: dict) -> str | None:
     if raw_str == "":
         return None
     return raw_str
+
+
+def value_text(periph_data: dict, value: str) -> str | None:
+    """Return the text of a value of a periph, "" if it has none.
+
+    None when the periph cannot have this value, as far as it can be told.
+    """
+    value_type = normalize_value_type(periph_data.get("value_type"))
+    for item in periph_data.get("values") or []:
+        if str(item.get("value")) == value:
+            return str(item.get("description") or "")
+    if value_type in LIST_TYPES:
+        return None
+    if value_type in NUMERIC_TYPES and not re.fullmatch(r"-?\d+(\.\d+)?", value, re.A):
+        return None
+    return ""
