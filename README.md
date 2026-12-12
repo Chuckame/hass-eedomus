@@ -258,6 +258,7 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `force_light` | list | - | Peripherals always exposed as lights |
 | `force_switch` | list | - | Peripherals always exposed as switches |
 | `force_binary_sensor` | list | - | Sensors always exposed as binary sensors (see below) |
+| `included_peripherals` | list | - | Only these peripherals, with their children, in Home Assistant; empty: all of them (see below) |
 | `ignored_peripherals` | list | - | Peripherals kept out of Home Assistant (see below) |
 | `auto_cleanup` | boolean | `true` | Remove from Home Assistant the peripherals deleted on the box (see below) |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
@@ -353,6 +354,15 @@ The `auto_cleanup` option turns this off.
 | Last known value | That value |
 
 The eedomus API does not tell that a peripheral stopped communicating: the box goes on reporting its last value and its last battery level, and so does Home Assistant.
+
+### Included peripherals
+
+With many peripherals, selecting those you want is quicker than ignoring the others. Leave **Peripherals to include** empty to have them all, which is the default. Otherwise only the selected peripherals are in Home Assistant, with their children: a module comes with its channels, an RGBW light with its colors. Every other one is handled like an ignored peripheral (see below), and the ignored ones stay out even when selected or a child of a selected one, so that a channel can still be left out.
+
+- When the options are saved, everything not selected is removed from Home Assistant: entities, device, history import state. Its history in Home Assistant starts again if it comes back. Nothing is deleted on the box.
+- A peripheral added later on the box is not included while the list is not empty, unless it is the child of a selected one: select it in the form.
+- A selected peripheral deleted from the box stays in the list until you unselect it.
+- Empty the list to get every peripheral back.
 
 ### Ignored peripherals
 

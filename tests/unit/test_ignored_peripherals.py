@@ -7,7 +7,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.eedomus.coordinator import EedomusDataUpdateCoordinator
+from custom_components.eedomus.coordinator import (
+    EedomusDataUpdateCoordinator,
+    included_with_children,
+)
 from custom_components.eedomus.mapping_registry import (
     clear_mapping_registry,
     get_mapping_registry,
@@ -134,3 +137,53 @@ def test_full_refresh_keeps_the_names_of_the_form():
     }
     assert coordinator.data == {}
     assert set(coordinator.get_box_peripherals()) == {"2"}
+
+
+@pytest.mark.parametrize(
+    ("included", "expected"),
+    [
+        ((), set()),
+        ((LAMP,), {LAMP, METER, *CHANNELS}),
+        (("98",), {"98"}),
+        # Grandchildren too, and an id the box does not have
+        (("1", "42"), {"1", "2", "3", "42"}),
+    ],
+)
+def test_included_with_children(included, expected):
+    children = {LAMP: [METER, *CHANNELS], 1: ["2"], "2": ["3"]}
+    assert included_with_children(children, included) == expected
+
+
+def test_selection():
+    """Outside of it, a peripheral is ignored, even one added later."""
+    coordinator = _coordinator("98")
+    coordinator.included_peripherals = frozenset({LAMP, "42"})
+    data, children = _strip()
+    data["7"] = {}
+
+    coordinator._apply_selection(data, children)
+
+    assert coordinator.ignored_peripherals == {"7", "98"}
+    assert [coordinator.is_ignored(i) for i in (LAMP, "98", "99", "42", "7")] == [
+        False,
+        True,
+        False,
+        False,
+        True,
+    ]
+    # Added later on the box
+    assert coordinator.is_ignored("8")
+    assert not coordinator.is_ignored("8", LAMP)
+    assert coordinator.is_ignored("8", "7")
+
+
+def test_no_selection():
+    """Every peripheral, except the ignored ones."""
+    coordinator = _coordinator("98")
+    data, children = _strip()
+
+    coordinator._apply_selection(data, children)
+
+    assert coordinator.ignored_peripherals == {"98"}
+    assert coordinator.is_ignored("98")
+    assert not coordinator.is_ignored("8")

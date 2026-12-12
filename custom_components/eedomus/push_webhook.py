@@ -128,7 +128,7 @@ class PushHandler:
             return web.Response(status=400, text="Invalid parameters")
 
         coordinator = self._coordinator
-        if periph_id in coordinator.ignored_peripherals:
+        if coordinator.is_ignored(periph_id):
             pass
         elif periph_id not in (coordinator.data or {}):
             _LOGGER.debug("Webhook call for an unknown peripheral: %s", periph_id)

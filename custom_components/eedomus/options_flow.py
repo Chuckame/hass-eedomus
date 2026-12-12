@@ -29,6 +29,7 @@ from .const import (
     CONF_HISTORY_PERIPHERALS_PER_SCAN,
     CONF_HTTP_REQUEST_TIMEOUT,
     CONF_IGNORED_PERIPHERALS,
+    CONF_INCLUDED_PERIPHERALS,
     CONF_PHP_FALLBACK_ENABLED,
     CONF_PHP_FALLBACK_SCRIPT_NAME,
     CONF_PHP_FALLBACK_TIMEOUT,
@@ -93,6 +94,7 @@ _OPTION_DEFAULTS = {
     CONF_FORCE_LIGHT: [],
     CONF_FORCE_SWITCH: [],
     CONF_FORCE_BINARY_SENSOR: [],
+    CONF_INCLUDED_PERIPHERALS: [],
     CONF_IGNORED_PERIPHERALS: [],
     CONF_AUTO_CLEANUP: DEFAULT_AUTO_CLEANUP,
 }
@@ -183,6 +185,7 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                 CONF_FORCE_LIGHT: [],
                 CONF_FORCE_SWITCH: [],
                 CONF_FORCE_BINARY_SENSOR: [],
+                CONF_INCLUDED_PERIPHERALS: [],
                 CONF_IGNORED_PERIPHERALS: [],
                 **user_input,
             }
@@ -203,7 +206,10 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
         peripherals = entry_peripherals(self.hass, self._config_entry, LIGHT_OR_SWITCH)
         lights, switches = current[CONF_FORCE_LIGHT], current[CONF_FORCE_SWITCH]
         binary_sensors = current[CONF_FORCE_BINARY_SENSOR]
+        included = current[CONF_INCLUDED_PERIPHERALS]
         ignored = current[CONF_IGNORED_PERIPHERALS]
+        # All those of the box, even the ignored ones
+        box_peripherals = entry_peripherals(self.hass, self._config_entry)
 
         # Show comprehensive options form
         return self.async_show_form(
@@ -284,11 +290,13 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                         binary_sensors,
                     ),
                     vol.Optional(
+                        CONF_INCLUDED_PERIPHERALS,
+                        description={"suggested_value": included},
+                    ): peripheral_selector(box_peripherals, included),
+                    vol.Optional(
                         CONF_IGNORED_PERIPHERALS,
                         description={"suggested_value": ignored},
-                    ): peripheral_selector(
-                        entry_peripherals(self.hass, self._config_entry), ignored
-                    ),
+                    ): peripheral_selector(box_peripherals, ignored),
                     vol.Optional(
                         CONF_AUTO_CLEANUP, default=current[CONF_AUTO_CLEANUP]
                     ): bool,

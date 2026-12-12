@@ -194,6 +194,22 @@ Maximum wait time for the PHP fallback script response.
 
 ---
 
+### included_peripherals
+**Type**: List of peripherals (API codes)
+**Default value**: `[]` (every peripheral)
+
+When not empty, only these peripherals are in Home Assistant, with their children (a module and its channels, an RGBW light and its colors). Every other one is handled like an ignored peripheral, and `ignored_peripherals` still applies on top. Saving the options removes from Home Assistant everything not selected (entities, device, history import state); its history in Home Assistant starts again if it comes back. A peripheral added later on the box is not included, unless it is the child of a selected one. Empty the list to get everything back. Nothing is ever deleted on the box. See the README.
+
+---
+
+### ignored_peripherals
+**Type**: List of peripherals (API codes)
+**Default value**: `[]`
+
+Peripherals kept out of Home Assistant: no entity, no history import; what Home Assistant already has of them is removed when the options are saved. Nothing is ever deleted on the box. See the README.
+
+---
+
 ## 🎯 Best Practices
 
 1. **Start with default values** for most parameters

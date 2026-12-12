@@ -34,6 +34,7 @@ RUNTIME_DEFAULTS = {
     "force_light": [],
     "force_switch": [],
     "force_binary_sensor": [],
+    "included_peripherals": [],
     "ignored_peripherals": [],
     "auto_cleanup": True,
 }
@@ -42,6 +43,7 @@ SELECTORS = {
     "force_light",
     "force_switch",
     "force_binary_sensor",
+    "included_peripherals",
     "ignored_peripherals",
 }
 # The form also has an action: always unticked, never stored
