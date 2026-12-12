@@ -492,6 +492,7 @@ class TestForm:
         } == {
             "force_light": [RELAY_ID, DIMMER_ID],
             "force_switch": [RELAY_ID],
+            "included_peripherals": [],
             "ignored_peripherals": [],
         }
         assert "force_light" not in init_integration.options

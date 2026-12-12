@@ -6,6 +6,7 @@ import asyncio
 import json
 import time
 from collections import deque
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
@@ -21,6 +22,7 @@ from .const import (
     CONF_HISTORY_PERIPHERALS_PER_SCAN,
     CONF_HISTORY_RETRY_DELAY,
     CONF_IGNORED_PERIPHERALS,
+    CONF_INCLUDED_PERIPHERALS,
     CONF_PHP_FALLBACK_ENABLED,
     DEFAULT_ENABLE_SET_VALUE_RETRY,
     DEFAULT_HISTORY_PERIPHERALS_PER_SCAN,
@@ -112,6 +114,24 @@ def _caract_items(response: dict) -> list[tuple[str, dict]]:
     ]
 
 
+def included_with_children(
+    children: dict[str, list[str]], included: Iterable[str]
+) -> frozenset[str]:
+    """Return the selected peripherals with their children, at any depth.
+
+    A module comes with its channels, an RGBW light with its colors.
+    """
+    children = {str(parent): kids for parent, kids in children.items()}
+    found: set[str] = set()
+    to_visit = [str(periph_id) for periph_id in included]
+    while to_visit:
+        periph_id = to_visit.pop()
+        if periph_id not in found:
+            found.add(periph_id)
+            to_visit.extend(children.get(periph_id, ()))
+    return frozenset(found)
+
+
 class EedomusBackfillError(Exception):
     """A refused backfill control action (CAP-5).
 
@@ -155,9 +175,17 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         self._read_task: asyncio.Task | None = None
         self._all_peripherals = {}
         self._dynamic_peripherals = {}
-        # Peripherals the user keeps out of Home Assistant. Read once: changing
-        # the option reloads the entry.
+        # Peripherals the user keeps in Home Assistant (empty: all of them)
+        # and out of it. Read once: changing the options reloads the entry.
         entry = getattr(self, "config_entry", None)
+        self.included_peripherals: frozenset[str] = frozenset(
+            _get_config_value(entry, CONF_INCLUDED_PERIPHERALS, ()) if entry else ()
+        )
+        # With their children, once the box has said which they are
+        self._included_with_children = self.included_peripherals
+        # The peripherals of the box kept out of Home Assistant: the ignored
+        # ones, plus with a selection those outside of it. What every part
+        # of the integration looks at; see is_ignored for the others.
         self.ignored_peripherals: frozenset[str] = frozenset(
             _get_config_value(entry, CONF_IGNORED_PERIPHERALS, ()) if entry else ()
         )
@@ -274,8 +302,6 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         # CAP-5: reload the persisted backfill control state (ignored /
         # paused / global pause) before any drain can run.
         await self._load_backfill_persistence()
-        # The history sensors are created from the import state
-        await self.async_forget_peripherals(self.ignored_peripherals)
 
         # Perform initial full data retrieval including peripherals list and value list
         try:
@@ -350,6 +376,10 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                     parent_child_relations[parent_id] = []
                 parent_child_relations[parent_id].append(periph_id)
 
+        # The peripherals outside of the selection, before the mapping logs
+        # what it does not know about them
+        self._apply_selection(aggregated_data, parent_child_relations)
+
         # Phase 3: Apply the mapping with explicit dependency handling
         # Now that all relations are established, the mapping can be applied reliably
         for periph_id, device_data in aggregated_data.items():
@@ -374,6 +404,8 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
 
         # Phase 5: only now, as the mapping looks at the parents and children
         self._drop_ignored_peripherals(aggregated_data, parent_child_relations)
+        # The history sensors are created from the import state
+        await self.async_forget_peripherals(self.ignored_peripherals)
 
         # Size logs
         _LOGGER.info(
@@ -555,6 +587,31 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         self._ensure_backfill_worker()
 
         # No need to call super().async_config_entry_first_refresh() as we've already loaded the data
+
+    def _apply_selection(self, data: dict, children: dict) -> None:
+        """Add the peripherals of the box outside of the selection to the ignored."""
+        if not self.included_peripherals:
+            return
+        self._included_with_children = included_with_children(
+            children, self.included_peripherals
+        )
+        self.ignored_peripherals = self.ignored_peripherals | (
+            frozenset(data) - self._included_with_children
+        )
+
+    def is_ignored(self, periph_id: str, parent_id: Any = None) -> bool:
+        """Return True if a peripheral is kept out of Home Assistant.
+
+        Also for one the box did not have when the entry was set up: with a
+        selection, a peripheral added later stays out of it, unless it is the
+        child of a selected one.
+        """
+        if periph_id in self.ignored_peripherals:
+            return True
+        selected = self._included_with_children
+        return bool(self.included_peripherals) and not (
+            periph_id in selected or (parent_id and str(parent_id) in selected)
+        )
 
     def _drop_ignored_peripherals(self, data: dict, children: dict) -> None:
         """Take the peripherals ignored by the user out of the mapped data."""
@@ -1055,7 +1112,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         for periph_id, periph_data in box_data.items():
             # Set by the mapping too
             periph_data.pop("icon", None)
-            if periph_id in self.ignored_peripherals:
+            if self.is_ignored(periph_id, periph_data.get("parent_periph_id")):
                 self.ignored_data.setdefault(periph_id, {}).update(periph_data)
                 continue
             if periph_id not in aggregated_data:
@@ -1171,7 +1228,7 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
                     periph_id, periph_data, response.get("_sent_at", since)
                 )
                 processed_devices += 1
-            elif periph_id not in self.ignored_peripherals:
+            elif not self.is_ignored(periph_id):
                 # The next full refresh will add it
                 _LOGGER.debug("Unknown peripheral %s in a partial refresh", periph_id)
 
