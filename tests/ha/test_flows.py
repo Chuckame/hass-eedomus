@@ -33,6 +33,7 @@ RUNTIME_DEFAULTS = {
     "relays_as_switch": False,
     "force_light": [],
     "force_switch": [],
+    "force_binary_sensor": [],
     "included_peripherals": [],
     "ignored_peripherals": [],
     "auto_cleanup": True,
@@ -41,6 +42,7 @@ RUNTIME_DEFAULTS = {
 SELECTORS = {
     "force_light",
     "force_switch",
+    "force_binary_sensor",
     "included_peripherals",
     "ignored_peripherals",
 }

@@ -425,6 +425,36 @@ def load_yaml_mappings(base_path: str = "") -> Dict[str, Any]:
     return merged
 
 
+def _custom_sources(
+    custom_mapping: Dict[str, Any], custom_rules: list
+) -> Dict[str, list]:
+    """Return what the custom mapping of the user maps, by kind of mapping.
+
+    The merge mixes the defaults with the choices of the user, which the
+    integration must not second-guess (see sensor_or_binary.py).
+    """
+
+    def _keys(key: str) -> list:
+        value = custom_mapping.get(key)
+        return [str(item) for item in value] if isinstance(value, dict) else []
+
+    patterns = custom_mapping.get("custom_name_patterns")
+    return {
+        "advanced_rules": [
+            rule["name"]
+            for rule in custom_rules
+            if isinstance(rule, dict) and rule.get("name")
+        ],
+        "usage_id_mappings": _keys("custom_usage_id_mappings"),
+        "specific_device_mappings": _keys("custom_specific_device_mappings"),
+        "name_patterns": [
+            pattern["pattern"]
+            for pattern in (patterns if isinstance(patterns, list) else [])
+            if isinstance(pattern, dict) and pattern.get("pattern")
+        ],
+    }
+
+
 def merge_yaml_mappings(
     default_mapping: Dict[str, Any], custom_mapping: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -705,6 +735,8 @@ def merge_yaml_mappings(
             "✅ Merged custom metadata: %s",
             custom_mapping["metadata"].get("version", "unknown"),
         )
+
+    merged["custom_sources"] = _custom_sources(custom_mapping, custom_advanced_rules)
 
     # Add advanced_rules (list format) to merged for backward compatibility
     merged["advanced_rules"] = advanced_rules

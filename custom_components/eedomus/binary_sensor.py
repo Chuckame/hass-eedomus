@@ -129,12 +129,9 @@ class EedomusBinarySensor(EedomusEntity, BinarySensorEntity):
         value = periph_data.get("last_value")
         _LOGGER.debug("Binary sensor %s is_on: %s", self._periph_id, value)
 
-        # Handle empty or invalid values
-        if value is None or value == "":
-            return None
-
+        # On for any value but 0; unknown without a number ("", "None"...)
         try:
-            return bool(int(value))
+            return float(value) != 0
         except (ValueError, TypeError):
             return None
 
