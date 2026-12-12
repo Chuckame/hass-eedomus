@@ -23,6 +23,7 @@ from .const import (
     CONF_ENABLE_PANEL,
     CONF_ENABLE_SET_VALUE_RETRY,
     CONF_ENABLE_WEBHOOK,
+    CONF_FORCE_BINARY_SENSOR,
     CONF_FORCE_LIGHT,
     CONF_FORCE_SWITCH,
     CONF_HISTORY_PERIPHERALS_PER_SCAN,
@@ -62,6 +63,7 @@ from .light_or_switch import LIGHT_OR_SWITCH
 from .log import get_logger
 from .peripheral_selector import entry_peripherals, peripheral_selector
 from .push_webhook import webhook_url
+from .sensor_or_binary import choices as binary_sensor_choices
 
 _LOGGER = get_logger(__name__)
 
@@ -90,6 +92,7 @@ _OPTION_DEFAULTS = {
     CONF_RELAYS_AS_SWITCH: False,
     CONF_FORCE_LIGHT: [],
     CONF_FORCE_SWITCH: [],
+    CONF_FORCE_BINARY_SENSOR: [],
     CONF_IGNORED_PERIPHERALS: [],
     CONF_AUTO_CLEANUP: DEFAULT_AUTO_CLEANUP,
 }
@@ -179,6 +182,7 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                 **current,
                 CONF_FORCE_LIGHT: [],
                 CONF_FORCE_SWITCH: [],
+                CONF_FORCE_BINARY_SENSOR: [],
                 CONF_IGNORED_PERIPHERALS: [],
                 **user_input,
             }
@@ -198,6 +202,7 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
 
         peripherals = entry_peripherals(self.hass, self._config_entry, LIGHT_OR_SWITCH)
         lights, switches = current[CONF_FORCE_LIGHT], current[CONF_FORCE_SWITCH]
+        binary_sensors = current[CONF_FORCE_BINARY_SENSOR]
         ignored = current[CONF_IGNORED_PERIPHERALS]
 
         # Show comprehensive options form
@@ -265,6 +270,19 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_FORCE_SWITCH, description={"suggested_value": switches}
                     ): peripheral_selector(peripherals, switches),
+                    vol.Optional(
+                        CONF_FORCE_BINARY_SENSOR,
+                        description={"suggested_value": binary_sensors},
+                    ): peripheral_selector(
+                        binary_sensor_choices(
+                            entry_peripherals(
+                                self.hass,
+                                self._config_entry,
+                                ("sensor", "binary_sensor"),
+                            )
+                        ),
+                        binary_sensors,
+                    ),
                     vol.Optional(
                         CONF_IGNORED_PERIPHERALS,
                         description={"suggested_value": ignored},

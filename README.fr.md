@@ -90,6 +90,7 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `relays_as_switch` | booléen | `false` | Expose en interrupteurs les lumières qui ne savent pas varier (voir ci-dessous) |
 | `force_light` | liste | - | Périphériques toujours exposés en lumière |
 | `force_switch` | liste | - | Périphériques toujours exposés en interrupteur |
+| `force_binary_sensor` | liste | - | Capteurs toujours exposés en capteur binaire (voir ci-dessous) |
 | `ignored_peripherals` | liste | - | Périphériques tenus à l'écart de Home Assistant (voir ci-dessous) |
 | `auto_cleanup` | booléen | `true` | Retire de Home Assistant les périphériques supprimés sur la box (voir ci-dessous) |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
@@ -135,6 +136,14 @@ Une valeur que le périphérique ne peut pas avoir est ignorée, et lue sur la b
 La box eedomus n'a qu'un seul usage pour les lumières : par défaut, toutes sont des entités `light`. Cochez **Exposer les lumières tout ou rien en interrupteurs** pour faire des simples relais des entités `switch`. Une lumière reste une lumière si elle est RGBW ou si elle sait varier : une valeur intermédiaire dans sa liste de valeurs, ou la classe Z-Wave 38 (multilevel switch). Deux listes permettent de corriger les périphériques mal reconnus.
 
 Une entité qui change garde son identifiant d'objet, son nom, sa pièce, son icône, ses étiquettes et ses autres personnalisations : `light.eedomus_<code API>` devient `switch.eedomus_<code API>`, et décocher la case la rétablit. Son historique repart de zéro, et **les automatisations, scripts et tableaux de bord ne sont pas réécrits** : ceux qui appellent les services `light.*` doivent passer à `switch.*`.
+
+### Capteurs binaires
+
+Un détecteur d'ouverture de porte ou de fenêtre a un usage que le mapping ne connaît pas : c'était un capteur affichant `0` ou `100`. C'est désormais un `binary_sensor`, activé quand c'est ouvert, dès que son identité Z-Wave dit que c'est un capteur binaire (type générique `20`, ou classe 48 parmi ses classes supportées) et que sa liste de valeurs contient exactement `0` et `100`. Un périphérique mappé par son usage (mouvement, fumée, inondation...), un actionneur, ou un périphérique que votre mapping YAML mappe explicitement reste ce qu'il est. **Toujours exposer en capteur binaire** fait de n'importe quel autre capteur un capteur binaire, activé dès que sa valeur n'est pas `0` ; le désélectionner rétablit le capteur.
+
+La classe d'appareil vient de l'usage eedomus quand il en indique une ; sinon il n'y en a pas : choisissez **Afficher en tant que** (porte, fenêtre, ouverture...) dans les paramètres de l'entité. Home Assistant garde ce choix d'un rechargement à l'autre, et quand l'entité redevient un capteur puis de nouveau un capteur binaire.
+
+L'ancien capteur devient le capteur binaire, et inversement : il garde son identifiant d'objet, son nom, sa pièce, son icône, ses étiquettes et ses autres personnalisations (`sensor.eedomus_<code API>` devient `binary_sensor.eedomus_<code API>`). **Son historique est perdu**, car il appartient à l'ancienne entité, et les automatisations, scripts et tableaux de bord ne sont pas réécrits : un déclencheur sur `100` doit passer sur `on`. Si la box ne renvoie pas les listes de valeurs au démarrage, un capteur binaire le reste jusqu'au rechargement suivant.
 
 ### Identifiants d'entité
 

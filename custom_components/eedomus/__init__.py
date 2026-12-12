@@ -56,6 +56,7 @@ from .peripheral_cleanup import (
 from .push_webhook import async_ensure_id as async_ensure_webhook_id
 from .push_webhook import async_register as async_register_webhook
 from .push_webhook import is_enabled as is_webhook_enabled
+from .sensor_or_binary import async_move_entities as async_move_binary_sensors
 from .services import async_setup_services
 from .webhook import EedomusWebhookView
 
@@ -633,6 +634,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if coordinator:
         # Follow the peripherals that went from light to switch, or back
         async_move_entities(hass, entry, coordinator.data)
+        # And those that went from sensor to binary sensor, or back
+        async_move_binary_sensors(hass, entry, coordinator.data)
         await async_load_zwave_models(hass)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         # Only now: a kept child has just left the device of an ignored parent

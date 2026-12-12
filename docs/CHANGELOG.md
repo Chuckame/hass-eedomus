@@ -4,6 +4,16 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- Door and window opening detectors are binary sensors (on when open)
+  instead of sensors showing 0 or 100: a sensor whose Z-Wave identity is a
+  binary sensor (generic type 20 or class 48) and whose values are exactly
+  0 and 100 becomes a `binary_sensor`. Actuators, usages already mapped
+  (motion, smoke, flood...) and explicit YAML mappings are left alone. The
+  device class comes from the eedomus usage, otherwise from **Show as** in
+  the entity settings. New option `force_binary_sensor` for any other
+  sensor (on whenever the value is not 0). The former sensor becomes the
+  binary sensor, and back, with its object ID and customizations, but
+  **its history is lost**; automations on `100` must use `on`
 - On/off lighting relays can be exposed as switches: new options
   `relays_as_switch` (off by default; dimmers and RGBW lights stay lights),
   `force_light` and `force_switch` (per peripheral, whatever is detected).

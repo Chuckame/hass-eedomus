@@ -257,6 +257,7 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `relays_as_switch` | boolean | `false` | Expose the lights that cannot dim as switches (see below) |
 | `force_light` | list | - | Peripherals always exposed as lights |
 | `force_switch` | list | - | Peripherals always exposed as switches |
+| `force_binary_sensor` | list | - | Sensors always exposed as binary sensors (see below) |
 | `ignored_peripherals` | list | - | Peripherals kept out of Home Assistant (see below) |
 | `auto_cleanup` | boolean | `true` | Remove from Home Assistant the peripherals deleted on the box (see below) |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
@@ -302,6 +303,14 @@ A value that the peripheral cannot have is ignored and read from the box instead
 The eedomus box has a single usage for lights, so all of them are `light` entities by default. Tick **Expose on/off lights as switches** to turn the plain relays into `switch` entities. A light stays a light when it is RGBW, or when it can dim: an intermediate value in its value list, or the Z-Wave class 38 (multilevel switch). Two lists fix the peripherals that are not told apart correctly.
 
 An entity that changes keeps its object ID, name, area, icon, labels and other customizations: `light.eedomus_<API code>` becomes `switch.eedomus_<API code>`, and unticking the box brings it back. Its history starts again, and **automations, scripts and dashboards are not rewritten**: those calling `light.*` services must be changed to `switch.*`.
+
+### Binary sensors
+
+A door or window opening detector has a usage the mapping does not know, so it used to be a sensor showing `0` or `100`. It is now a `binary_sensor`, on when open, when its Z-Wave identity says it is a binary sensor (generic type `20`, or class 48 among its supported classes) and its value list holds exactly `0` and `100`. A peripheral mapped by the usage (motion, smoke, flood...), an actuator, or a peripheral your YAML mapping maps explicitly stays what it is. **Always expose as binary sensors** turns any other sensor into a binary sensor, on whenever its value is not `0`; unselecting it brings the sensor back.
+
+The device class comes from the eedomus usage when it tells one; otherwise there is none: choose **Show as** (door, window, opening...) in the settings of the entity. Home Assistant keeps that choice across reloads, and when the entity goes back to a sensor and then to a binary sensor again.
+
+The former sensor becomes the binary sensor, and back: it keeps its object ID, name, area, icon, labels and other customizations (`sensor.eedomus_<API code>` becomes `binary_sensor.eedomus_<API code>`). **Its history is lost**, as it belongs to the former entity, and automations, scripts and dashboards are not rewritten: a trigger on `100` must become one on `on`. When the box does not return the value lists at startup, a binary sensor stays one until the next reload.
 
 ### Entity IDs
 

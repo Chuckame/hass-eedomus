@@ -45,6 +45,7 @@ from .mapping_registry import (
     register_device_mapping,
 )
 from .peripheral_cleanup import async_auto_cleanup, present_periph_ids
+from .sensor_or_binary import apply_binary_sensors
 from .value_resolver import value_text
 
 _LOGGER = get_logger(__name__)
@@ -364,6 +365,16 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
 
         # Phase 4: lights exposed as switches, or the reverse, by the options
         apply_light_or_switch(
+            self.hass,
+            getattr(self, "config_entry", None),
+            aggregated_data,
+            complete=bool(
+                peripherals and peripherals_value_list and peripherals_caract
+            ),
+        )
+
+        # Phase 4b: the sensors that only report off or on, binary sensors
+        apply_binary_sensors(
             self.hass,
             getattr(self, "config_entry", None),
             aggregated_data,

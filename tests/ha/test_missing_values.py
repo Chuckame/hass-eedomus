@@ -26,6 +26,7 @@ THERMOSTAT_ID = "1000031"
 TEXT_ID = "1000032"
 RGBW_ID = "1000040"
 METER_ID = 1000050
+DOOR_ID = "1000060"
 
 # Entity of each peripheral, with a value of the box and the state it gives
 ENTITIES = {
@@ -39,6 +40,7 @@ ENTITIES = {
     f"climate.eedomus_{THERMOSTAT_ID}": (THERMOSTAT_ID, "100", "heat"),
     f"sensor.eedomus_{TEXT_ID}": (TEXT_ID, "Rain", "Rain"),
     f"light.eedomus_{RGBW_ID}": (RGBW_ID, "60", "on"),
+    f"binary_sensor.eedomus_{DOOR_ID}": (DOOR_ID, "100", "on"),
 }
 
 # Function giving a value to every peripheral of ENTITIES
@@ -61,6 +63,16 @@ def box(box: FakeEedomusBox) -> FakeEedomusBox:
         last_value="100",
     )
     box.add(TEXT_ID, "Day type", "84", value_type="string", last_value="Rain")
+    # A Z-Wave binary sensor of a usage the mapping does not know
+    box.add(
+        DOOR_ID,
+        "Door",
+        "96",
+        value_type="list",
+        values=[{"value": "0"}, {"value": "100"}],
+        GENERIC="20",
+        last_value="100",
+    )
     box.add(RGBW_ID, "Strip", "1", last_value="60")
     for channel in range(1, 5):
         box.add(
