@@ -90,6 +90,8 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `relays_as_switch` | booléen | `false` | Expose en interrupteurs les lumières qui ne savent pas varier (voir ci-dessous) |
 | `force_light` | liste | - | Périphériques toujours exposés en lumière |
 | `force_switch` | liste | - | Périphériques toujours exposés en interrupteur |
+| `force_binary_sensor` | liste | - | Capteurs toujours exposés en capteur binaire (voir ci-dessous) |
+| `included_peripherals` | liste | - | Seuls ces périphériques, avec leurs enfants, dans Home Assistant ; vide : tous (voir ci-dessous) |
 | `ignored_peripherals` | liste | - | Périphériques tenus à l'écart de Home Assistant (voir ci-dessous) |
 | `auto_cleanup` | booléen | `true` | Retire de Home Assistant les périphériques supprimés sur la box (voir ci-dessous) |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
@@ -136,6 +138,14 @@ La box eedomus n'a qu'un seul usage pour les lumières : par défaut, toutes son
 
 Une entité qui change garde son identifiant d'objet, son nom, sa pièce, son icône, ses étiquettes et ses autres personnalisations : `light.eedomus_<code API>` devient `switch.eedomus_<code API>`, et décocher la case la rétablit. Son historique repart de zéro, et **les automatisations, scripts et tableaux de bord ne sont pas réécrits** : ceux qui appellent les services `light.*` doivent passer à `switch.*`.
 
+### Capteurs binaires
+
+Un détecteur d'ouverture de porte ou de fenêtre a un usage que le mapping ne connaît pas : c'était un capteur affichant `0` ou `100`. C'est désormais un `binary_sensor`, activé quand c'est ouvert, dès que son identité Z-Wave dit que c'est un capteur binaire (type générique `20`, ou classe 48 parmi ses classes supportées) et que sa liste de valeurs contient exactement `0` et `100`. Un périphérique mappé par son usage (mouvement, fumée, inondation...), un actionneur, ou un périphérique que votre mapping YAML mappe explicitement reste ce qu'il est. **Toujours exposer en capteur binaire** fait de n'importe quel autre capteur un capteur binaire, activé dès que sa valeur n'est pas `0` ; le désélectionner rétablit le capteur.
+
+La classe d'appareil vient de l'usage eedomus quand il en indique une ; sinon il n'y en a pas : choisissez **Afficher en tant que** (porte, fenêtre, ouverture...) dans les paramètres de l'entité. Home Assistant garde ce choix d'un rechargement à l'autre, et quand l'entité redevient un capteur puis de nouveau un capteur binaire.
+
+L'ancien capteur devient le capteur binaire, et inversement : il garde son identifiant d'objet, son nom, sa pièce, son icône, ses étiquettes et ses autres personnalisations (`sensor.eedomus_<code API>` devient `binary_sensor.eedomus_<code API>`). **Son historique est perdu**, car il appartient à l'ancienne entité, et les automatisations, scripts et tableaux de bord ne sont pas réécrits : un déclencheur sur `100` doit passer sur `on`. Si la box ne renvoie pas les listes de valeurs au démarrage, un capteur binaire le reste jusqu'au rechargement suivant.
+
 ### Identifiants d'entité
 
 Les nouvelles entités reçoivent un identifiant basé sur le code API eedomus du périphérique, qui survit à un renommage sur la box :
@@ -177,6 +187,15 @@ L'option `auto_cleanup` désactive ce comportement.
 | Dernière valeur connue | Cette valeur |
 
 L'API eedomus ne dit pas qu'un périphérique ne communique plus : la box continue d'indiquer sa dernière valeur et son dernier niveau de batterie, et Home Assistant aussi.
+
+### Périphériques inclus
+
+Avec beaucoup de périphériques, sélectionner ceux que vous voulez est plus rapide qu'ignorer les autres. Laissez **Périphériques à inclure** vide pour les avoir tous, ce qui est le cas par défaut. Sinon, seuls les périphériques sélectionnés sont dans Home Assistant, avec leurs enfants : un module vient avec ses canaux, une lumière RGBW avec ses couleurs. Tous les autres sont traités comme des périphériques ignorés (voir ci-dessous), et les ignorés restent à l'écart même sélectionnés ou enfants d'un sélectionné, pour pouvoir écarter un canal.
+
+- À l'enregistrement des options, tout ce qui n'est pas sélectionné est retiré de Home Assistant : entités, appareil, état de l'import d'historique. Son historique dans Home Assistant repart de zéro s'il revient. Rien n'est supprimé sur la box.
+- Quand la liste n'est pas vide, un périphérique ajouté plus tard sur la box n'est pas inclus, sauf s'il est l'enfant d'un périphérique sélectionné : sélectionnez-le dans le formulaire.
+- Un périphérique sélectionné puis supprimé de la box reste dans la liste jusqu'à ce que vous le désélectionniez.
+- Videz la liste pour retrouver tous les périphériques.
 
 ### Périphériques ignorés
 

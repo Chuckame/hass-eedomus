@@ -257,6 +257,8 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `relays_as_switch` | boolean | `false` | Expose the lights that cannot dim as switches (see below) |
 | `force_light` | list | - | Peripherals always exposed as lights |
 | `force_switch` | list | - | Peripherals always exposed as switches |
+| `force_binary_sensor` | list | - | Sensors always exposed as binary sensors (see below) |
+| `included_peripherals` | list | - | Only these peripherals, with their children, in Home Assistant; empty: all of them (see below) |
 | `ignored_peripherals` | list | - | Peripherals kept out of Home Assistant (see below) |
 | `auto_cleanup` | boolean | `true` | Remove from Home Assistant the peripherals deleted on the box (see below) |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
@@ -303,6 +305,14 @@ The eedomus box has a single usage for lights, so all of them are `light` entiti
 
 An entity that changes keeps its object ID, name, area, icon, labels and other customizations: `light.eedomus_<API code>` becomes `switch.eedomus_<API code>`, and unticking the box brings it back. Its history starts again, and **automations, scripts and dashboards are not rewritten**: those calling `light.*` services must be changed to `switch.*`.
 
+### Binary sensors
+
+A door or window opening detector has a usage the mapping does not know, so it used to be a sensor showing `0` or `100`. It is now a `binary_sensor`, on when open, when its Z-Wave identity says it is a binary sensor (generic type `20`, or class 48 among its supported classes) and its value list holds exactly `0` and `100`. A peripheral mapped by the usage (motion, smoke, flood...), an actuator, or a peripheral your YAML mapping maps explicitly stays what it is. **Always expose as binary sensors** turns any other sensor into a binary sensor, on whenever its value is not `0`; unselecting it brings the sensor back.
+
+The device class comes from the eedomus usage when it tells one; otherwise there is none: choose **Show as** (door, window, opening...) in the settings of the entity. Home Assistant keeps that choice across reloads, and when the entity goes back to a sensor and then to a binary sensor again.
+
+The former sensor becomes the binary sensor, and back: it keeps its object ID, name, area, icon, labels and other customizations (`sensor.eedomus_<API code>` becomes `binary_sensor.eedomus_<API code>`). **Its history is lost**, as it belongs to the former entity, and automations, scripts and dashboards are not rewritten: a trigger on `100` must become one on `on`. When the box does not return the value lists at startup, a binary sensor stays one until the next reload.
+
 ### Entity IDs
 
 New entities get an ID based on the eedomus API code of the peripheral, which survives a rename on the box:
@@ -344,6 +354,15 @@ The `auto_cleanup` option turns this off.
 | Last known value | That value |
 
 The eedomus API does not tell that a peripheral stopped communicating: the box goes on reporting its last value and its last battery level, and so does Home Assistant.
+
+### Included peripherals
+
+With many peripherals, selecting those you want is quicker than ignoring the others. Leave **Peripherals to include** empty to have them all, which is the default. Otherwise only the selected peripherals are in Home Assistant, with their children: a module comes with its channels, an RGBW light with its colors. Every other one is handled like an ignored peripheral (see below), and the ignored ones stay out even when selected or a child of a selected one, so that a channel can still be left out.
+
+- When the options are saved, everything not selected is removed from Home Assistant: entities, device, history import state. Its history in Home Assistant starts again if it comes back. Nothing is deleted on the box.
+- A peripheral added later on the box is not included while the list is not empty, unless it is the child of a selected one: select it in the form.
+- A selected peripheral deleted from the box stays in the list until you unselect it.
+- Empty the list to get every peripheral back.
 
 ### Ignored peripherals
 

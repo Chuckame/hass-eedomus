@@ -188,6 +188,8 @@
           "relays_as_switch": "Expose on/off lights as switches",
           "force_light": "Always expose as lights",
           "force_switch": "Always expose as switches",
+          "force_binary_sensor": "Always expose as binary sensors",
+          "included_peripherals": "Peripherals to include (empty: all)",
           "ignored_peripherals": "Peripherals to ignore",
           "auto_cleanup": "Remove the peripherals deleted on the box",
           "rename_entity_ids": "Rename existing entity IDs to eedomus_[API code]"
@@ -197,6 +199,8 @@
           "relays_as_switch": "Lights that cannot dim (on/off relays) become switch entities; dimmers and RGBW lights stay lights. The name, area and other customizations of the entities are kept, but their ID changes from light.* to switch.* and their history starts again: automations, scripts and dashboards that use them are not rewritten, and calls to light.* services must be changed to switch.*. Unticking the box reverts the change.",
           "force_light": "These peripherals are lights whatever the option above says. Automations calling switch.* services on them must be changed to light.*.",
           "force_switch": "These peripherals are switches whatever the option above says, even if they can dim. Automations calling light.* services on them must be changed to switch.*.",
+          "force_binary_sensor": "These sensors are binary sensors, on whenever their value is not 0. The Z-Wave binary sensors whose values are 0 and 100, such as door and window opening detectors, already are. Their former sensor becomes the binary sensor, with its entity ID and settings, but not its history. Choose what they show as (door, window...) in the settings of the entity.",
+          "included_peripherals": "Leave empty to have every peripheral of the box. Otherwise only these are in Home Assistant, with their children (a module comes with its channels, an RGBW light with its colors), and those ignored below stay out. Warning: when you submit the form, everything not selected is removed from Home Assistant (entities, device, history import), and its history in Home Assistant starts again if you add it back. A peripheral added later on the box is not included either, unless it is the child of a selected one: select it here. Empty the list to get everything back. Nothing is ever deleted on the box.",
           "ignored_peripherals": "These peripherals are kept out of Home Assistant: no entity, no history import. Those it already has are removed, with their device, when you submit the form; unselect them to get them back. Nothing is ever deleted on the box. What relies on an ignored peripheral does without it: an RGBW light has no color when one of its channels is ignored.",
           "auto_cleanup": "When a peripheral is deleted on the eedomus box, its entities and its device are removed from Home Assistant 15 minutes later. Nothing is ever deleted on the box. As a safeguard, nothing is removed when more than 30% of the peripherals are missing at once.",
           "rename_entity_ids": "One-time action, run when you submit the form. The entities of this box get an ID based on their eedomus API code, which does not depend on the name of the peripheral. History and statistics are kept. Warning: automations, scripts and dashboards that use the old entity IDs are not rewritten, you have to update them yourself."
