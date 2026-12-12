@@ -99,7 +99,8 @@ def default_peripherals() -> list[dict[str, Any]]:
             "PRODUCT_TYPE_ID": "1",
             "PRODUCT_ID": "1",
             "BASIC": "4",
-            "GENERIC": "16",
+            # Generic type in hexadecimal, like the box: 0x10 = binary switch
+            "GENERIC": "10",
             "SPECIFIC": "1",
             "SUPPORTED_CLASSES": "37,39,114,134",
         },
@@ -120,7 +121,7 @@ def default_peripherals() -> list[dict[str, Any]]:
             ),
             "NODE": "12",
             "BASIC": "4",
-            "GENERIC": "17",
+            "GENERIC": "11",
             "SPECIFIC": "1",
             "SUPPORTED_CLASSES": "38,39,114,134",
         },
@@ -151,7 +152,7 @@ def default_peripherals() -> list[dict[str, Any]]:
             "PRODUCT_TYPE_ID": "512",
             "PRODUCT_ID": "4106",
             "BASIC": "4",
-            "GENERIC": "16",
+            "GENERIC": "10",
             "SPECIFIC": "1",
             "CHANNEL_COUNT": "2",
             "SUPPORTED_CLASSES": "37,96,114,134",
@@ -202,7 +203,7 @@ def default_peripherals() -> list[dict[str, Any]]:
             "values": _values(("0", "No motion"), ("100", "Motion")),
             "NODE": "14",
             "BASIC": "4",
-            "GENERIC": "32",
+            "GENERIC": "20",
         },
         # List-type peripheral mapped to a select
         {
