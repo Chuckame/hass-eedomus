@@ -90,6 +90,7 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `relays_as_switch` | booléen | `false` | Expose en interrupteurs les lumières qui ne savent pas varier (voir ci-dessous) |
 | `force_light` | liste | - | Périphériques toujours exposés en lumière |
 | `force_switch` | liste | - | Périphériques toujours exposés en interrupteur |
+| `included_peripherals` | liste | - | Seuls ces périphériques, avec leurs enfants, dans Home Assistant ; vide : tous (voir ci-dessous) |
 | `ignored_peripherals` | liste | - | Périphériques tenus à l'écart de Home Assistant (voir ci-dessous) |
 | `auto_cleanup` | booléen | `true` | Retire de Home Assistant les périphériques supprimés sur la box (voir ci-dessous) |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
@@ -177,6 +178,15 @@ L'option `auto_cleanup` désactive ce comportement.
 | Dernière valeur connue | Cette valeur |
 
 L'API eedomus ne dit pas qu'un périphérique ne communique plus : la box continue d'indiquer sa dernière valeur et son dernier niveau de batterie, et Home Assistant aussi.
+
+### Périphériques inclus
+
+Avec beaucoup de périphériques, sélectionner ceux que vous voulez est plus rapide qu'ignorer les autres. Laissez **Périphériques à inclure** vide pour les avoir tous, ce qui est le cas par défaut. Sinon, seuls les périphériques sélectionnés sont dans Home Assistant, avec leurs enfants : un module vient avec ses canaux, une lumière RGBW avec ses couleurs. Tous les autres sont traités comme des périphériques ignorés (voir ci-dessous), et les ignorés restent à l'écart même sélectionnés ou enfants d'un sélectionné, pour pouvoir écarter un canal.
+
+- À l'enregistrement des options, tout ce qui n'est pas sélectionné est retiré de Home Assistant : entités, appareil, état de l'import d'historique. Son historique dans Home Assistant repart de zéro s'il revient. Rien n'est supprimé sur la box.
+- Un périphérique ajouté plus tard sur la box n'est pas inclus tant que la liste n'est pas vide, sauf s'il est l'enfant d'un périphérique sélectionné : sélectionnez-le dans le formulaire.
+- Un périphérique sélectionné puis supprimé de la box reste dans la liste jusqu'à ce que vous le désélectionniez.
+- Videz la liste pour retrouver tous les périphériques.
 
 ### Périphériques ignorés
 
