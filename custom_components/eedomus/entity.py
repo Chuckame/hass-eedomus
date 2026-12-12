@@ -24,6 +24,10 @@ from .value_resolver import is_unreachable
 # warning should fire (ticket 117).
 _LOGGER = get_logger(__name__)
 
+# Set on the mappings that come from the custom mapping of the user: the
+# integration must not second-guess them.
+MAPPED_BY_USER = "mapped_by_user"
+
 # Get version from manifest.json
 try:
     manifest_path = os.path.join(os.path.dirname(__file__), "manifest.json")
@@ -716,6 +720,7 @@ def map_device_to_ha_entity(
                 "🎯 Advanced rule",
                 device_data,
                 registry_entry_id,
+                by_user=_by_user(_mappings, "advanced_rules", rule_name),
             )
 
     # Priority 2: Critical specific cases (usage_id)
@@ -763,6 +768,7 @@ def map_device_to_ha_entity(
             f"🎯 Specific device mapping",
             device_data,
             registry_entry_id,
+            by_user=_by_user(_mappings, "specific_device_mappings", periph_id),
         )
 
     # Priority 3: usage_id-based mapping
@@ -941,6 +947,7 @@ def map_device_to_ha_entity(
             "🎯",
             device_data,
             registry_entry_id,
+            by_user=_by_user(_mappings, "usage_id_mappings", usage_id),
         )
 
     # Priority 4: Name-based detection (YAML patterns)
@@ -974,6 +981,7 @@ def map_device_to_ha_entity(
                 "🎯",
                 device_data,
                 registry_entry_id,
+                by_user=_by_user(_mappings, "name_patterns", pattern["pattern"]),
             )
 
     # Legacy name detection (can be removed in future)
@@ -1082,6 +1090,12 @@ def map_device_to_ha_entity(
             return None
 
 
+def _by_user(mappings, kind: str, key) -> bool:
+    """Tell whether a mapping comes from the custom mapping of the user."""
+    sources = (mappings or {}).get("custom_sources") or {}
+    return key is not None and str(key) in (sources.get(kind) or ())
+
+
 def _create_mapping(
     mapping_config,
     periph_name,
@@ -1090,6 +1104,8 @@ def _create_mapping(
     emoji="🎯",
     device_data=None,
     entry_id=None,
+    *,
+    by_user=False,
 ):
     """Create a standardized mapping with appropriate logging.
 
@@ -1106,6 +1122,7 @@ def _create_mapping(
         entry_id: Config entry id that produced the mapping - feeds the
             registry lifecycle (prune_mapping_registry drops a reload's
             stale registrations per entry)
+        by_user: The mapping comes from the custom mapping of the user
 
     Returns:
         Dictionary with standardized mapping including justification
@@ -1117,6 +1134,10 @@ def _create_mapping(
     else:
         mapping = mapping_config
         justification = "No justification provided"
+    # A rule shares its mapping with every peripheral it matches
+    mapping = dict(mapping)
+    if by_user:
+        mapping[MAPPED_BY_USER] = True
 
     # Add the justification to the mapping
     if "justification" not in mapping:

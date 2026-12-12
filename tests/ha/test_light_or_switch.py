@@ -492,6 +492,7 @@ class TestForm:
         } == {
             "force_light": [RELAY_ID, DIMMER_ID],
             "force_switch": [RELAY_ID],
+            "force_binary_sensor": [],
             "included_peripherals": [],
             "ignored_peripherals": [],
         }
