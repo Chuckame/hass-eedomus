@@ -216,3 +216,81 @@ async def _async_wait_for_states(hass, entity_ids: list[str]) -> None:
         _LOGGER.warning("Renamed entities still not available: %s", sorted(pending))
     finally:
         unsubscribe()
+
+
+@callback
+def async_move_entity(
+    hass, entry, unique_id: str, former_domain: str, domain: str
+) -> str | None:
+    """Move the entity of a peripheral to another domain, as it was customized.
+
+    The entity keeps its object id and what the user changed; the entity of
+    the former domain is removed, with its history. To be called before the
+    platforms are set up. Returns the new entity_id, None when there was
+    nothing to move.
+    """
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    former_id = registry.async_get_entity_id(former_domain, DOMAIN, unique_id)
+    if former_id is None:
+        return None
+    try:
+        entity_id = registry.async_get_entity_id(domain, DOMAIN, unique_id)
+        if entity_id is None:
+            entity_id = _async_copy_entity(
+                hass, registry, entry, registry.async_get(former_id), domain
+            )
+        registry.async_remove(former_id)
+    except Exception:
+        _LOGGER.exception("Failed to replace %s by a %s", former_id, domain)
+        return None
+    _LOGGER.info("%s is now %s", former_id, entity_id)
+    return entity_id
+
+
+@callback
+def _async_copy_entity(hass, registry, entry, former, domain: str) -> str:
+    """Register an entity in another domain, as the user customized it."""
+    from homeassistant.helpers.entity_registry import RegistryEntryHider
+
+    object_id = former.entity_id.split(".", 1)[1]
+    new = registry.async_get_or_create(
+        domain,
+        DOMAIN,
+        former.unique_id,
+        config_entry=entry,
+        device_id=former.device_id,
+        suggested_object_id=object_id,
+    )
+    # Home Assistant revives an entity it once removed, with its ID and
+    # customizations of the time: those of today win.
+    target = f"{domain}.{object_id}"
+    new_id = {}
+    if (
+        new.entity_id != target
+        and registry.async_get(target) is None
+        and hass.states.async_available(target)
+    ):
+        new_id["new_entity_id"] = target
+    by_user = former.hidden_by is RegistryEntryHider.USER
+    new = registry.async_update_entity(
+        new.entity_id,
+        name=former.name,
+        icon=former.icon,
+        area_id=former.area_id,
+        labels=former.labels,
+        aliases=former.aliases,
+        disabled_by=former.disabled_by,
+        hidden_by=former.hidden_by if by_user else None,
+        **new_id,
+    )
+    # The voice assistants, among others; not what only suits one domain
+    domains = {former.domain, domain}
+    for key in set(former.options) | set(new.options):
+        if key.split(".", 1)[0] in domains:
+            continue
+        registry.async_update_entity_options(
+            new.entity_id, key, former.options.get(key)
+        )
+    return new.entity_id

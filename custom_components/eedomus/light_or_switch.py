@@ -16,6 +16,7 @@ from homeassistant.core import callback
 
 from .const import CONF_FORCE_LIGHT, CONF_FORCE_SWITCH, CONF_RELAYS_AS_SWITCH, DOMAIN
 from .entity import _get_config_value
+from .entity_ids import async_move_entity
 from .log import get_logger
 from .mapping_registry import register_device_mapping
 
@@ -192,70 +193,11 @@ def async_move_entities(hass, entry, data: dict[str, dict]) -> None:
     To be called before the platforms are set up, so that they find the
     entity already registered in its new domain.
     """
-    from homeassistant.helpers import entity_registry as er
-
-    registry = er.async_get(hass)
     for periph_id, periph in data.items():
         domain = periph.get("ha_entity")
         if domain not in LIGHT_OR_SWITCH:
             continue
         former_domain = "switch" if domain == "light" else "light"
-        unique_id = f"{entry.entry_id}_{periph_id}"
-        former_id = registry.async_get_entity_id(former_domain, DOMAIN, unique_id)
-        if former_id is None:
-            continue
-        try:
-            entity_id = registry.async_get_entity_id(domain, DOMAIN, unique_id)
-            if entity_id is None:
-                entity_id = _async_copy_entity(
-                    hass, registry, entry, registry.async_get(former_id), domain
-                )
-            registry.async_remove(former_id)
-        except Exception:
-            _LOGGER.exception("Failed to replace %s by a %s", former_id, domain)
-            continue
-        _LOGGER.info("%s is now %s", former_id, entity_id)
-
-
-@callback
-def _async_copy_entity(hass, registry, entry, former, domain: str) -> str:
-    """Register an entity in another domain, as the user customized it."""
-    from homeassistant.helpers.entity_registry import RegistryEntryHider
-
-    object_id = former.entity_id.split(".", 1)[1]
-    new = registry.async_get_or_create(
-        domain,
-        DOMAIN,
-        former.unique_id,
-        config_entry=entry,
-        device_id=former.device_id,
-        suggested_object_id=object_id,
-    )
-    # Home Assistant revives an entity it once removed, with its ID and
-    # customizations of the time: those of today win.
-    target = f"{domain}.{object_id}"
-    new_id = {}
-    if (
-        new.entity_id != target
-        and registry.async_get(target) is None
-        and hass.states.async_available(target)
-    ):
-        new_id["new_entity_id"] = target
-    by_user = former.hidden_by is RegistryEntryHider.USER
-    new = registry.async_update_entity(
-        new.entity_id,
-        name=former.name,
-        icon=former.icon,
-        area_id=former.area_id,
-        labels=former.labels,
-        aliases=former.aliases,
-        disabled_by=former.disabled_by,
-        hidden_by=former.hidden_by if by_user else None,
-        **new_id,
-    )
-    # The voice assistants, among others; not what only suits one domain
-    for key in (set(former.options) | set(new.options)) - set(LIGHT_OR_SWITCH):
-        registry.async_update_entity_options(
-            new.entity_id, key, former.options.get(key)
+        async_move_entity(
+            hass, entry, f"{entry.entry_id}_{periph_id}", former_domain, domain
         )
-    return new.entity_id
