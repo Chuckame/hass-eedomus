@@ -312,6 +312,32 @@ class TestIgnored:
         assert "unknown peripheral" not in caplog.text
 
 
+class TestNotIncluded:
+    """A peripheral outside of the selection, even one added later on the box."""
+
+    @pytest.fixture
+    def entry_options(self) -> dict[str, Any]:
+        """Include another peripheral."""
+        return {"included_peripherals": [DIMMER_ID]}
+
+    @pytest.mark.parametrize("periph_id", [RELAY_ID, "999"])
+    async def test_nothing_done(
+        self,
+        call: Call,
+        read,
+        coordinator,
+        periph_id: str,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Like an ignored one."""
+        caplog.set_level(logging.DEBUG)
+        assert await call({"periph_id": periph_id}) is HTTPStatus.OK
+        assert await call({"periph_id": periph_id, "value": "1"}) is HTTPStatus.OK
+        assert await read() == []
+        assert set(coordinator.data) == {DIMMER_ID}
+        assert "unknown peripheral" not in caplog.text
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [

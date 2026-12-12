@@ -4,6 +4,15 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- New option `included_peripherals`, before `ignored_peripherals`: when not
+  empty, only the selected peripherals are in Home Assistant, with their
+  children (a module and its channels, an RGBW light and its colors); every
+  other one is handled like an ignored peripheral, and `ignored_peripherals`
+  still applies on top. Saving the options removes everything not selected
+  (entities, device, history import state); its history in Home Assistant
+  starts again if it comes back. A peripheral added later on the box is not
+  included, unless it is the child of a selected one. Empty (the default):
+  every peripheral, as before
 - On/off lighting relays can be exposed as switches: new options
   `relays_as_switch` (off by default; dimmers and RGBW lights stay lights),
   `force_light` and `force_switch` (per peripheral, whatever is detected).

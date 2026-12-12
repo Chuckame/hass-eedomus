@@ -60,6 +60,9 @@ CONF_RENAME_ENTITY_IDS = "rename_entity_ids"
 CONF_RELAYS_AS_SWITCH = "relays_as_switch"
 CONF_FORCE_LIGHT = "force_light"
 CONF_FORCE_SWITCH = "force_switch"
+# Peripherals (periph_id) the user keeps in Home Assistant, with their
+# children; empty: all of them
+CONF_INCLUDED_PERIPHERALS = "included_peripherals"
 # Peripherals (periph_id) the user keeps out of Home Assistant
 CONF_IGNORED_PERIPHERALS = "ignored_peripherals"
 CONF_HTTP_REQUEST_TIMEOUT = "http_request_timeout"
