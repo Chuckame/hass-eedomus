@@ -32,6 +32,7 @@ from .fake_box import (
     TEMPERATURE_ID,
     FakeEedomusBox,
 )
+from .flow_helpers import submit_rooms
 
 OTHER_HOST = "192.0.2.20"
 NEW_SECRET = "new-fake-secret"
@@ -542,6 +543,7 @@ class TestLifecycle:
                 form["flow_id"], user_input
             )
             await hass.async_block_till_done()
+            result = await submit_rooms(hass, result)
         assert result["type"] is FlowResultType.ABORT
         assert init_integration.data["api_secret"] == NEW_SECRET
         assert init_integration.data["webhook_id"] == webhook_id

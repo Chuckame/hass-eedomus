@@ -165,6 +165,7 @@ Le nom affiché reste celui d'eedomus. Les entités déjà existantes gardent le
 L'intégration exploite les métadonnées renvoyées par la box :
 
 - **Pièce** : un nouvel appareil est placé dans la pièce du même nom que sur eedomus, créée si Home Assistant ne l'a pas. Les appareils déjà existants ne sont pas déplacés. Désactivez l'option `create_areas` pour placer vous-même les appareils : les nouveaux appareils n'ont alors aucune pièce et aucune pièce n'est créée, tandis que les appareils déjà placés gardent la leur.
+- **Pièces eedomus** : après la connexion, l'installation et **Reconfigurer** affichent un champ par pièce eedomus, pour choisir sa pièce Home Assistant. Une pièce associée va toujours dans la pièce choisie, même quand `create_areas` est désactivée ; laissez une pièce vide pour suivre `create_areas`. Si vous changez la pièce choisie, ses appareils y sont déplacés, sauf ceux que vous avez placés vous-même dans une autre pièce. Vider une pièce ne retire jamais ses appareils de leur pièce. L'étape est sautée quand la box ne donne pas ses pièces (mode push seul).
 - **Fabricant et modèle** : ceux du module Z-Wave ou Zigbee ; laissés vides pour un module inconnu ou un périphérique virtuel.
 - **Unité** : celle définie sur la box (ex. `W` ou `kWh` pour un compteur de consommation) ; à défaut, celle du mapping.
 - **Batterie** : un seul capteur par appareil, même si le module a plusieurs canaux.

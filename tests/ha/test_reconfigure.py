@@ -18,7 +18,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 import custom_components.eedomus as eedomus
 from custom_components.eedomus.const import COORDINATOR, DOMAIN
 
-from .fake_box import RELAY_ID, TEMPERATURE_ID, FakeEedomusBox
+from .fake_box import RELAY_ID, ROOM_IDS, TEMPERATURE_ID, FakeEedomusBox
+from .flow_helpers import submit_rooms
 
 NEW_HOST = "192.0.2.20"
 NEW_SECRET = "new-fake-secret"
@@ -88,7 +89,7 @@ def _backfill_workers() -> list[asyncio.Task]:
 async def _reconfigure(
     hass: HomeAssistant, entry: MockConfigEntry, **user_input: Any
 ) -> dict[str, Any]:
-    """Open the reconfigure form and submit it."""
+    """Open the reconfigure form and submit it, then the rooms step."""
     form = await entry.start_reconfigure_flow(hass)
     assert form["type"] is FlowResultType.FORM
     assert form["step_id"] == "reconfigure"
@@ -103,7 +104,7 @@ async def _reconfigure(
         | user_input,
     )
     await hass.async_block_till_done()
-    return result
+    return await submit_rooms(hass, result)
 
 
 def _assert_aborted(result: dict[str, Any], reason: str) -> None:
@@ -241,6 +242,7 @@ class TestReconfigure:
             },
         )
         await hass.async_block_till_done()
+        result = await submit_rooms(hass, result)
         _assert_aborted(result, "reconfigure_successful")
         assert setups == [init_integration.entry_id]
 
@@ -366,7 +368,10 @@ class TestReconfigure:
         await hass.async_block_till_done()
 
         assert init_integration.state is ConfigEntryState.LOADED
-        assert init_integration.options == {"scan_interval": 60}
+        options = dict(init_integration.options)
+        # The rooms step stores the areas of the rooms, as the form suggested
+        assert set(options.pop("room_areas")) == set(ROOM_IDS.values())
+        assert options == {"scan_interval": 60}
         assert init_integration.data["api_host"] == NEW_HOST
         assert init_integration.data["api_secret"] == NEW_SECRET
         assert init_integration.data["history_api_host"] == ""

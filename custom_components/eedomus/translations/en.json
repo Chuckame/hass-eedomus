@@ -50,6 +50,10 @@
           "api_secret": "Leave empty to keep the current secret key."
         }
       },
+      "rooms": {
+        "title": "Areas of the eedomus rooms",
+        "description": "Choose the Home Assistant area of each eedomus room. A new device of the room goes in this area. When you change the area of a room, its devices move too, except those you placed in another area yourself.\n\nLeave a room empty to use the option \"Put the new devices in their eedomus room\": the area named after the room, created when missing, or no area when the option is off."
+      },
       "reauth_confirm": {
         "title": "Eedomus authentication",
         "description": "The eedomus box rejected the API credentials. Enter the current ones, shown in the settings of the box.",

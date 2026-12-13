@@ -332,6 +332,7 @@ The displayed name is still the eedomus one. Entities that already exist keep th
 The integration uses the metadata the box returns:
 
 - **Area**: a new device is placed in the area named after its eedomus room, which is created when Home Assistant does not have it. Devices that already exist are not moved. Turn the `create_areas` option off to place the devices yourself: new devices then get no area and no area is created, while the devices already placed keep theirs.
+- **Areas of the rooms**: after the connection, the setup and **Reconfigure** show one field per eedomus room, to choose its Home Assistant area. A mapped room always goes to its area, even when `create_areas` is off; leave a room empty to follow `create_areas`. When you change the area of a room, its devices move to the new one, except those you placed in another area yourself. Emptying a room never takes its devices out of their area. The step is skipped when the box does not give its rooms (push-only mode).
 - **Manufacturer and model**: those of the Z-Wave or Zigbee module; left empty for an unknown module or a virtual peripheral.
 - **Unit**: the one set on the box (e.g. `W` or `kWh` for a consumption meter); the default one of the mapping when the box has none.
 - **Battery**: one sensor per device, even if the module has several channels.

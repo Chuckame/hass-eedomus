@@ -50,6 +50,10 @@
           "api_secret": "Laissez vide pour conserver la clé secrète actuelle."
         }
       },
+      "rooms": {
+        "title": "Pièces eedomus",
+        "description": "Choisissez la pièce Home Assistant de chaque pièce eedomus. Un nouvel appareil de la pièce y est placé. Si vous changez la pièce choisie, ses appareils suivent, sauf ceux que vous avez placés vous-même dans une autre pièce.\n\nLaissez une pièce vide pour suivre l'option « Placer les nouveaux appareils dans leur pièce eedomus » : la pièce du même nom, créée si elle n'existe pas, ou aucune pièce si l'option est désactivée."
+      },
       "reauth_confirm": {
         "title": "Authentification eedomus",
         "description": "La box eedomus a refusé les identifiants API. Saisissez les identifiants actuels, affichés dans les réglages de la box.",

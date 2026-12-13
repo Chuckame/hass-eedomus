@@ -10,7 +10,7 @@ from datetime import datetime
 from homeassistant.helpers.entity import DeviceInfo, Entity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ATTR_PERIPH_ID, CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS, DOMAIN
+from .const import ATTR_PERIPH_ID, DOMAIN
 from .device_mapping import load_and_merge_yaml_mappings, load_yaml_mappings
 from .entity_ids import PeriphEntityIdMixin
 from .log import get_logger
@@ -348,11 +348,9 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
             "model": model,
         }
         # Home Assistant only uses the area to create the device: an
-        # existing device keeps its area whatever the option says
-        if self._create_areas() and (
-            room_name := str(device_data.get("room_name") or "").strip()
-        ):
-            device_info_kwargs["suggested_area"] = room_name
+        # existing device keeps its area whatever the options say
+        if area := self._suggested_area(device_data):
+            device_info_kwargs["suggested_area"] = area
         # Add via_device_id if box device ID is available
         if (
             hasattr(self.coordinator, "box_device_id")
@@ -362,12 +360,15 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
 
         return DeviceInfo(**device_info_kwargs)
 
-    def _create_areas(self) -> bool:
-        """Return whether a new device goes in the area of its eedomus room."""
+    def _suggested_area(self, device_data: dict) -> str | None:
+        """Return the area a new device goes in: its room's (room_areas.py)."""
+        # Imported here: room_areas builds on this module
+        from .room_areas import room_of, suggested_area
+
         entry = getattr(self.coordinator, "config_entry", None)
         if entry is None:
-            return DEFAULT_CREATE_AREAS
-        return bool(_get_config_value(entry, CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS))
+            return None
+        return suggested_area(self.coordinator.hass, entry, *room_of(device_data))
 
     @staticmethod
     def _identify_module(data: dict, device_id: str) -> tuple[str | None, str | None]:
