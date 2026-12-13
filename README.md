@@ -261,6 +261,7 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `included_peripherals` | list | - | Only these peripherals, with their children, in Home Assistant; empty: all of them (see below) |
 | `ignored_peripherals` | list | - | Peripherals kept out of Home Assistant (see below) |
 | `auto_cleanup` | boolean | `true` | Remove from Home Assistant the peripherals deleted on the box (see below) |
+| `create_areas` | boolean | `true` | Put a new device in the area named after its eedomus room (see below) |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
 
 ### Faster states
@@ -330,7 +331,7 @@ The displayed name is still the eedomus one. Entities that already exist keep th
 
 The integration uses the metadata the box returns:
 
-- **Area**: a new device is placed in the area named after its eedomus room. Devices that already exist are not moved.
+- **Area**: a new device is placed in the area named after its eedomus room, which is created when Home Assistant does not have it. Devices that already exist are not moved. Turn the `create_areas` option off to place the devices yourself: new devices then get no area and no area is created, while the devices already placed keep theirs.
 - **Manufacturer and model**: those of the Z-Wave or Zigbee module; left empty for an unknown module or a virtual peripheral.
 - **Unit**: the one set on the box (e.g. `W` or `kWh` for a consumption meter); the default one of the mapping when the box has none.
 - **Battery**: one sensor per device, even if the module has several channels.

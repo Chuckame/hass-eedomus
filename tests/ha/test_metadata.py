@@ -170,6 +170,50 @@ async def test_area_of_an_existing_device(
     assert _device(hass, config_entry, RELAY_ID).area_id is None
 
 
+@pytest.mark.parametrize("entry_options", [{"create_areas": False}])
+async def test_areas_turned_off(
+    hass: HomeAssistant,
+    box: FakeEedomusBox,
+    config_entry: MockConfigEntry,
+    area_registry: ar.AreaRegistry,
+) -> None:
+    """Without the option, no device gets an area and no area is created."""
+    await _setup(hass, config_entry)
+
+    assert _device(hass, config_entry, RELAY_ID).area_id is None
+    assert _device(hass, config_entry, SELECT_ID).area_id is None
+    assert not list(area_registry.async_list_areas())
+
+
+async def test_areas_turned_off_later(
+    hass: HomeAssistant,
+    box: FakeEedomusBox,
+    config_entry: MockConfigEntry,
+    area_registry: ar.AreaRegistry,
+) -> None:
+    """Turning the option off spares the areas already given."""
+    await _setup(hass, config_entry)
+    box.add(
+        ZIGBEE_ID,
+        "Bedroom humidity",
+        "22",
+        unit="%",
+        last_value="45",
+        room_name="Bedroom",
+    )
+
+    hass.config_entries.async_update_entry(
+        config_entry, options={**config_entry.options, "create_areas": False}
+    )
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    hallway = _device(hass, config_entry, RELAY_ID).area_id
+    assert area_registry.async_get_area(hallway).name == "Hallway"
+    assert _device(hass, config_entry, ZIGBEE_ID).area_id is None
+    assert "Bedroom" not in {area.name for area in area_registry.async_list_areas()}
+
+
 # --- Manufacturer and model ----------------------------------------------------
 
 

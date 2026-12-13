@@ -16,6 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from .const import (
     CONF_API_PROXY_DISABLE_SECURITY,
     CONF_AUTO_CLEANUP,
+    CONF_CREATE_AREAS,
     CONF_CUSTOM_DEVICES,
     CONF_ENABLE_API_EEDOMUS,
     CONF_ENABLE_API_PROXY,
@@ -43,6 +44,7 @@ from .const import (
     DEFAULT_AUTO_CLEANUP,
     DEFAULT_CONF_ENABLE_API_EEDOMUS,
     DEFAULT_CONF_ENABLE_API_PROXY,
+    DEFAULT_CREATE_AREAS,
     DEFAULT_ENABLE_PANEL,
     DEFAULT_ENABLE_SET_VALUE_RETRY,
     DEFAULT_ENABLE_WEBHOOK,
@@ -97,6 +99,7 @@ _OPTION_DEFAULTS = {
     CONF_INCLUDED_PERIPHERALS: [],
     CONF_IGNORED_PERIPHERALS: [],
     CONF_AUTO_CLEANUP: DEFAULT_AUTO_CLEANUP,
+    CONF_CREATE_AREAS: DEFAULT_CREATE_AREAS,
 }
 
 
@@ -299,6 +302,9 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                     ): peripheral_selector(box_peripherals, ignored),
                     vol.Optional(
                         CONF_AUTO_CLEANUP, default=current[CONF_AUTO_CLEANUP]
+                    ): bool,
+                    vol.Optional(
+                        CONF_CREATE_AREAS, default=current[CONF_CREATE_AREAS]
                     ): bool,
                     vol.Optional(
                         CONF_RENAME_ENTITY_IDS,

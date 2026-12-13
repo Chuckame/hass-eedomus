@@ -94,6 +94,7 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `included_peripherals` | liste | - | Seuls ces périphériques, avec leurs enfants, dans Home Assistant ; vide : tous (voir ci-dessous) |
 | `ignored_peripherals` | liste | - | Périphériques tenus à l'écart de Home Assistant (voir ci-dessous) |
 | `auto_cleanup` | booléen | `true` | Retire de Home Assistant les périphériques supprimés sur la box (voir ci-dessous) |
+| `create_areas` | booléen | `true` | Place un nouvel appareil dans la pièce du même nom que sur eedomus (voir ci-dessous) |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
 
 ### Des états plus rapides
@@ -163,7 +164,7 @@ Le nom affiché reste celui d'eedomus. Les entités déjà existantes gardent le
 
 L'intégration exploite les métadonnées renvoyées par la box :
 
-- **Pièce** : un nouvel appareil est placé dans la pièce du même nom que sur eedomus. Les appareils déjà existants ne sont pas déplacés.
+- **Pièce** : un nouvel appareil est placé dans la pièce du même nom que sur eedomus, créée si Home Assistant ne l'a pas. Les appareils déjà existants ne sont pas déplacés. Désactivez l'option `create_areas` pour placer vous-même les appareils : les nouveaux appareils n'ont alors aucune pièce et aucune pièce n'est créée, tandis que les appareils déjà placés gardent la leur.
 - **Fabricant et modèle** : ceux du module Z-Wave ou Zigbee ; laissés vides pour un module inconnu ou un périphérique virtuel.
 - **Unité** : celle définie sur la box (ex. `W` ou `kWh` pour un compteur de consommation) ; à défaut, celle du mapping.
 - **Batterie** : un seul capteur par appareil, même si le module a plusieurs canaux.

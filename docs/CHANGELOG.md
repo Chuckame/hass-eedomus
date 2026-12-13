@@ -4,6 +4,9 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- New option `create_areas` (on by default, as before): when it is off, a
+  new device gets no area and no area is created from the eedomus rooms.
+  The devices already placed keep their area
 - Door and window opening detectors are binary sensors (on when open)
   instead of sensors showing 0 or 100: a sensor whose Z-Wave identity is a
   binary sensor (generic type 20 or class 48) and whose values are exactly
