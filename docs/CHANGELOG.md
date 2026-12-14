@@ -4,6 +4,12 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- The setup and **Reconfigure** have a new step, after the connection, to
+  choose the Home Assistant area of each eedomus room (option
+  `room_areas`). A mapped room always goes to its area, even with
+  `create_areas` off; an empty room follows `create_areas`. Changing the
+  area of a room moves its devices, except those the user placed in
+  another area; emptying a room moves nothing
 - New option `create_areas` (on by default, as before): when it is off, a
   new device gets no area and no area is created from the eedomus rooms.
   The devices already placed keep their area

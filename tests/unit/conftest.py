@@ -72,6 +72,7 @@ def _install_homeassistant_stubs():
     # homeassistant.helpers.selector - form fields of the config and options flows
     ha_selector = module("homeassistant.helpers.selector")
     ha_selector.TextSelector = lambda config: str
+    ha_selector.AreaSelector = lambda config=None: str
     ha_selector.TextSelectorConfig = dict
     ha_selector.TextSelectorType = types.SimpleNamespace(PASSWORD="password")
 
@@ -323,6 +324,14 @@ def _install_homeassistant_stubs():
     # coordinator to resolve real entity_ids (entity_registry.async_get)
     ha_er = module("homeassistant.helpers.entity_registry")
     ha_er.async_get = lambda hass: SimpleNamespace(entities={})
+
+    # homeassistant.helpers.area_registry / device_registry - the areas of
+    # the eedomus rooms (room_areas.py); exercised in tests/ha
+    ha_ar = module("homeassistant.helpers.area_registry")
+    ha_ar.async_get = MagicMock()
+    ha_dr = module("homeassistant.helpers.device_registry")
+    ha_dr.async_get = MagicMock()
+    ha_dr.async_entries_for_config_entry = MagicMock(return_value=[])
 
     # homeassistant.util.dt - timezone helpers (as_local attaches the HA
     # timezone to naive datetimes; the stub mimics that with UTC)

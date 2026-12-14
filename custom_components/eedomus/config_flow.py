@@ -11,9 +11,11 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.core import callback
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    AreaSelector,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -37,6 +39,7 @@ from .const import (
     CONF_PHP_FALLBACK_SCRIPT_NAME,
     CONF_PHP_FALLBACK_TIMEOUT,
     CONF_REMOVE_ENTITIES,
+    CONF_ROOM_AREAS,
     COORDINATOR,
     DEFAULT_API_HOST,
     DEFAULT_API_PROXY_DISABLE_SECURITY,
@@ -64,6 +67,13 @@ from .log import get_logger
 
 # Import the options flow handler for the async_get_options_flow method
 from .options_flow import EedomusOptionsFlow
+from .room_areas import (
+    async_move_devices,
+    box_rooms,
+    room_areas,
+    room_fields,
+    target_area_id,
+)
 
 # The connection modes explanation is user-facing text: it ships as the
 # config.step.user.description translation (strings.json + translations/),
@@ -174,7 +184,15 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self):
         """Initialize the config flow."""
-        pass
+        # Client of the checked settings, None in push-only mode
+        self._client: EedomusClient | None = None
+        # Entry to create (config flow) or settings to save (reconfigure)
+        self._data: dict[str, Any] = {}
+        self._reconfigure_entry: ConfigEntry | None = None
+        self._title = ""
+        # Peripherals of the box and the rooms step fields, {field: room_id}
+        self._peripherals: dict[str, dict[str, Any]] = {}
+        self._fields: dict[str, str] = {}
 
     async def async_step_user(self, user_input=None):
         """Handle the initial step."""
@@ -227,8 +245,10 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             _LOGGER.exception("Unexpected exception during validation")
             errors = {"base": "unknown"}
         else:
-            _LOGGER.info("Configuration validation successful, creating entry")
-            return self.async_create_entry(title=info["title"], data=user_input)
+            _LOGGER.info("Configuration validation successful")
+            self._data = user_input
+            self._title = info["title"]
+            return await self.async_step_rooms()
 
         return self.async_show_form(
             step_id="user",
@@ -279,7 +299,7 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 error_field=CONF_MIN_REQUEST_DELAY,
             )
 
-        await self._async_validate_connection(data)
+        self._client = await self._async_validate_connection(data)
 
         # Generate appropriate title based on enabled modes
         modes = []
@@ -452,9 +472,9 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }
             errors = await self._async_check_settings(entry, settings)
             if not errors:
-                return self._async_save_settings(
-                    entry, settings, reason="reconfigure_successful"
-                )
+                self._data = settings
+                self._reconfigure_entry = entry
+                return await self.async_step_rooms()
 
         suggested = user_input or {
             CONF_API_HOST: _get_config_value(entry, CONF_API_HOST, ""),
@@ -473,6 +493,80 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 STEP_RECONFIGURE_SCHEMA, suggested
             ),
             errors=errors,
+        )
+
+    async def async_step_rooms(self, user_input=None):
+        """Choose the Home Assistant area of each eedomus room.
+
+        Skipped when the box gives no room (push-only mode, failed request):
+        the mapping is then left as it is.
+        """
+        entry = self._reconfigure_entry
+        if user_input is None:
+            rooms = box_rooms(await self._async_box_peripherals())
+            if not rooms:
+                return self._async_finish(entry, None)
+            self._fields = room_fields(rooms)
+            schema = {}
+            for field, room_id in self._fields.items():
+                area_id = self._current_area_id(entry, room_id, rooms[room_id])
+                schema[
+                    vol.Optional(
+                        field,
+                        description={"suggested_value": area_id} if area_id else None,
+                    )
+                ] = AreaSelector()
+            return self.async_show_form(step_id="rooms", data_schema=vol.Schema(schema))
+
+        mapping = {
+            room_id: user_input[field]
+            for field, room_id in self._fields.items()
+            if user_input.get(field)
+        }
+        return self._async_finish(entry, mapping)
+
+    async def _async_box_peripherals(self) -> list[dict[str, Any]]:
+        """Return the peripherals of the box; none when they cannot be read."""
+        if self._client is None:
+            return []
+        try:
+            response = await self._client.get_periph_list()
+        except Exception as err:  # pylint: disable=broad-except
+            _LOGGER.warning("Cannot read the rooms of the box: %s", err)
+            return []
+        body = (response or {}).get("body") if isinstance(response, dict) else None
+        if not isinstance(body, list):
+            _LOGGER.warning("Cannot read the rooms of the box")
+            return []
+        peripherals = [periph for periph in body if isinstance(periph, dict)]
+        self._peripherals = {
+            str(periph.get("periph_id")): periph for periph in peripherals
+        }
+        return peripherals
+
+    def _current_area_id(
+        self, entry: ConfigEntry | None, room_id: str, name: str
+    ) -> str | None:
+        """Return the area a room goes to today, suggested in the form."""
+        if entry is not None:
+            return target_area_id(self.hass, entry, room_areas(entry), room_id, name)
+        # A new entry creates the areas named after the rooms by default
+        area = ar.async_get(self.hass).async_get_area_by_name(name)
+        return area.id if area else None
+
+    @callback
+    def _async_finish(self, entry: ConfigEntry | None, mapping: dict[str, str] | None):
+        """Create the entry, or save the reconfiguration, with the mapping."""
+        options = {} if mapping is None else {CONF_ROOM_AREAS: mapping}
+        if entry is None:
+            _LOGGER.info("Creating the eedomus entry")
+            return self.async_create_entry(
+                title=self._title, data=self._data, options=options
+            )
+        if mapping is not None:
+            async_move_devices(self.hass, entry, self._peripherals, mapping)
+        return self._async_save_settings(
+            entry, self._data, reason="reconfigure_successful", options=options
         )
 
     async def async_step_reauth(self, entry_data):
@@ -507,7 +601,7 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Check new settings of an existing entry; return the form errors."""
         errors = {}
         try:
-            client = await self._async_validate_connection(
+            client = self._client = await self._async_validate_connection(
                 {**entry.data, **entry.options, **settings}
             )
             if client is not None:
@@ -562,14 +656,19 @@ class EedomusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     @callback
     def _async_save_settings(
-        self, entry: ConfigEntry, settings: dict[str, Any], reason: str
+        self,
+        entry: ConfigEntry,
+        settings: dict[str, Any],
+        reason: str,
+        options: dict[str, Any] | None = None,
     ):
-        """Save new settings into an existing entry and reload it once."""
+        """Save new settings (and options) into an existing entry, reload once."""
         changed = self.hass.config_entries.async_update_entry(
             entry,
             data={**entry.data, **settings},
             # Options win over data: one left there would hide the new setting
-            options={k: v for k, v in entry.options.items() if k not in settings},
+            options={k: v for k, v in entry.options.items() if k not in settings}
+            | (options or {}),
         )
         # The update listener already reloads a loaded entry that changes. It
         # is not there when the setup failed, and not called when the same

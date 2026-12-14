@@ -43,6 +43,15 @@ SELECT_ID = "1000008"
 
 FAILURES = ("connection", "timeout", "http_error", "auth", "invalid_json", "empty")
 
+# Ids of the rooms of the default installation
+ROOM_IDS = {
+    "Hallway": "11",
+    "Living room": "12",
+    "Office": "13",
+    "Garage": "14",
+    "Cellar": "15",
+}
+
 # Fields of the periph.list answer; every other one comes with periph.caract.
 _LIST_FIELDS = (
     "periph_id",
@@ -268,6 +277,9 @@ class FakeEedomusBox:
             "last_value_change": "2026-01-01 12:00:00",
             "values": [],
         }
+        # Each named room has its own id, like on the box
+        if "room_id" not in fields and fields.get("room_name") in ROOM_IDS:
+            peripheral["room_id"] = ROOM_IDS[fields["room_name"]]
         self.peripherals[periph_id] = peripheral | copy.deepcopy(fields)
 
     def update(self, periph_id: str, **fields: Any) -> None:

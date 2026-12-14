@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.eedomus.const import DOMAIN
 
 from .fake_box import FakeEedomusBox
+from .flow_helpers import submit_rooms
 
 # What the integration runs with when a key is neither in options nor in data
 RUNTIME_DEFAULTS = {
@@ -110,6 +111,8 @@ async def test_config_flow_creates_the_entry(
         },
     )
     await hass.async_block_till_done()
+    assert result["step_id"] == "rooms"
+    result = await submit_rooms(hass, result)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].state is ConfigEntryState.LOADED
