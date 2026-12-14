@@ -192,6 +192,7 @@
           "included_peripherals": "Peripherals to include (empty: all)",
           "ignored_peripherals": "Peripherals to ignore",
           "auto_cleanup": "Remove the peripherals deleted on the box",
+          "create_areas": "Put the new devices in their eedomus room",
           "rename_entity_ids": "Rename existing entity IDs to eedomus_[API code]"
         },
         "data_description": {
@@ -203,6 +204,7 @@
           "included_peripherals": "Leave empty to have every peripheral of the box. Otherwise only these are in Home Assistant, with their children (a module comes with its channels, an RGBW light with its colors), and those ignored below stay out. Warning: when you submit the form, everything not selected is removed from Home Assistant (entities, device, history import), and its history in Home Assistant starts again if you add it back. A peripheral added later on the box is not included either, unless it is the child of a selected one: select it here. Empty the list to get everything back. Nothing is ever deleted on the box.",
           "ignored_peripherals": "These peripherals are kept out of Home Assistant: no entity, no history import. Those it already has are removed, with their device, when you submit the form; unselect them to get them back. Nothing is ever deleted on the box. What relies on an ignored peripheral does without it: an RGBW light has no color when one of its channels is ignored.",
           "auto_cleanup": "When a peripheral is deleted on the eedomus box, its entities and its device are removed from Home Assistant 15 minutes later. Nothing is ever deleted on the box. As a safeguard, nothing is removed when more than 30% of the peripherals are missing at once.",
+          "create_areas": "A new device goes in the Home Assistant area named after its eedomus room, which is created when it does not exist. Turn this option off to place the devices yourself. The devices already created keep their area.",
           "rename_entity_ids": "One-time action, run when you submit the form. The entities of this box get an ID based on their eedomus API code, which does not depend on the name of the peripheral. History and statistics are kept. Warning: automations, scripts and dashboards that use the old entity IDs are not rewritten, you have to update them yourself."
         }
       }

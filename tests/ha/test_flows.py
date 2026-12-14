@@ -37,6 +37,7 @@ RUNTIME_DEFAULTS = {
     "included_peripherals": [],
     "ignored_peripherals": [],
     "auto_cleanup": True,
+    "create_areas": True,
 }
 # Multiple selectors have no default: it would come back once cleared
 SELECTORS = {
@@ -63,6 +64,7 @@ CONFIG_FLOW_VALUES = {
     "php_fallback_timeout": 8,
     "http_request_timeout": 45,
     "auto_cleanup": False,
+    "create_areas": False,
 }
 
 

@@ -54,6 +54,9 @@ CONF_REMOVE_ENTITIES = "remove_entities"
 # Remove from Home Assistant the peripherals deleted on the box
 CONF_AUTO_CLEANUP = "auto_cleanup"
 DEFAULT_AUTO_CLEANUP = True
+# Put each new device in the area named after its eedomus room
+CONF_CREATE_AREAS = "create_areas"
+DEFAULT_CREATE_AREAS = True
 # Action of the options form, never stored in the options
 CONF_RENAME_ENTITY_IDS = "rename_entity_ids"
 # Light or switch (see light_or_switch.py)
