@@ -5,7 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from homeassistant.components.sensor.const import DEVICE_CLASS_UNITS, SensorDeviceClass
+from homeassistant.components.sensor.const import (
+    DEVICE_CLASS_STATE_CLASSES,
+    DEVICE_CLASS_UNITS,
+    SensorDeviceClass,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import area_registry as ar
@@ -296,24 +301,24 @@ async def test_missing_zwave_table(
     ("usage_id", "unit", "expected"),
     [
         # Usage 26, which the mapping presents as an energy in Wh
-        ("26", "W", ("power", "W")),
-        ("26", "kWh", ("energy", "kWh")),
-        ("26", "", ("energy", "Wh")),
-        ("26", " ", ("energy", "Wh")),
-        ("7", "°C", ("temperature", "°C")),
-        ("24", "Lux", ("illuminance", "lx")),
-        ("24", "", (None, None)),
-        ("22", "%", ("moisture", "%")),
-        ("23", "%", (None, "%")),
+        ("26", "W", ("power", "W", "measurement")),
+        ("26", "kWh", ("energy", "kWh", None)),
+        ("26", "", ("energy", "Wh", None)),
+        ("26", " ", ("energy", "Wh", None)),
+        ("7", "°C", ("temperature", "°C", "measurement")),
+        ("24", "Lux", ("illuminance", "lx", "measurement")),
+        ("24", "", (None, None, "measurement")),
+        ("22", "%", ("moisture", "%", "measurement")),
+        ("23", "%", (None, "%", "measurement")),
         # Usages without any mapping
-        ("9990", "ppm", (None, "ppm")),
-        ("9990", "dB", (None, "dB")),
-        ("9990", "hPa", ("pressure", "hPa")),
-        ("9990", "km/h", (None, "km/h")),
-        ("9990", "m3", (None, "m³")),
-        ("9990", "°", (None, "°")),
+        ("9990", "ppm", (None, "ppm", "measurement")),
+        ("9990", "dB", (None, "dB", "measurement")),
+        ("9990", "hPa", ("pressure", "hPa", "measurement")),
+        ("9990", "km/h", (None, "km/h", "measurement")),
+        ("9990", "m3", (None, "m³", "measurement")),
+        ("9990", "°", (None, "°", "measurement")),
         # A text has no unit
-        ("35", "°", (None, None)),
+        ("35", "°", (None, None, None)),
     ],
 )
 async def test_units(
@@ -322,9 +327,13 @@ async def test_units(
     config_entry: MockConfigEntry,
     usage_id: str,
     unit: str,
-    expected: tuple[str | None, str | None],
+    expected: tuple[str | None, str | None, str | None],
 ) -> None:
-    """The unit of the box is used, with a device class that accepts it."""
+    """The unit of the box is used, with a device class that accepts it.
+
+    A number is a measurement, for its long-term statistics; a text and a
+    meter are not.
+    """
     box.add(METER_ID, "Some sensor", usage_id, unit=unit, last_value="12.5")
     await _setup(hass, config_entry)
 
@@ -333,9 +342,8 @@ async def test_units(
     assert (
         state.attributes.get("device_class"),
         state.attributes.get("unit_of_measurement"),
+        state.attributes.get("state_class"),
     ) == expected
-    # The integration imports its own statistics
-    assert "state_class" not in state.attributes
 
 
 async def test_unit_of_a_child_meter(
@@ -361,6 +369,19 @@ def test_device_classes_accept_their_units() -> None:
     """Home Assistant knows the device classes and accepts their units."""
     for device_class, class_units in units.CLASS_UNITS.items():
         assert class_units <= DEVICE_CLASS_UNITS[SensorDeviceClass(device_class)]
+
+
+def test_device_classes_accept_their_state_class() -> None:
+    """Home Assistant accepts the state class of each device class."""
+    for device_class in units.CLASS_UNITS:
+        allowed = DEVICE_CLASS_STATE_CLASSES[SensorDeviceClass(device_class)]
+        state_class = units.sensor_state_class(device_class)
+        if state_class is None:
+            # Only a meter goes without, as a measurement is refused for it
+            assert device_class in units.METER_CLASSES
+            assert SensorStateClass.MEASUREMENT not in allowed
+        else:
+            assert SensorStateClass(state_class) in allowed
 
 
 # --- Battery -------------------------------------------------------------------
