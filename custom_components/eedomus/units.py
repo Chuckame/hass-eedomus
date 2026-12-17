@@ -42,6 +42,11 @@ CLASS_UNITS: dict[str, frozenset[str]] = {
     "data_size": frozenset({"B", "kB", "MB", "GB", "TB"}),
 }
 
+# Device classes of the meters: Home Assistant refuses the measurement state
+# class for them, they need a total, which the history import does not write
+# (it imports means).
+METER_CLASSES = frozenset({"energy", "gas", "water", "volume"})
+
 # Subtypes of a mapping that do not bear the name of their device class
 _SUBTYPE_CLASSES = {
     "co2": "carbon_dioxide",
@@ -112,6 +117,15 @@ def to_ha_unit(unit: Any) -> str | None:
     if not unit or unit in _KNOWN_UNITS:
         return unit or None
     return _UNIT_ALIASES.get(unit.lower(), unit)
+
+
+def sensor_state_class(device_class: str | None) -> str | None:
+    """Return the state class of a numeric sensor.
+
+    A measurement, so that the recorder compiles its long-term statistics,
+    except for the meters (see METER_CLASSES), which keep none.
+    """
+    return None if device_class in METER_CLASSES else "measurement"
 
 
 def sensor_class_and_unit(

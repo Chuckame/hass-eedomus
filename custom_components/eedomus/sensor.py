@@ -17,7 +17,7 @@ from .entity import (
 )
 from .log import get_logger
 from .text_sensor import EedomusTextSensor
-from .units import sensor_class_and_unit
+from .units import sensor_class_and_unit, sensor_state_class
 from .value_resolver import has_no_value, is_unreachable, resolve_display_value
 
 _LOGGER = get_logger(__name__)
@@ -248,6 +248,7 @@ class EedomusSensor(EedomusEntity, SensorEntity):
 
     _attr_device_class = None
     _attr_native_unit_of_measurement = None
+    _attr_state_class = None
 
     def __init__(self, coordinator, periph_id):
         """Initialize the sensor."""
@@ -330,6 +331,9 @@ class EedomusSensor(EedomusEntity, SensorEntity):
                     *SUBTYPE_DEFAULTS.get(periph_type, (None, None)),
                 )
             )
+            # Without a state class, the recorder compiles no long-term
+            # statistics: the sensor is missing from the statistics graphs
+            self._attr_state_class = sensor_state_class(self._attr_device_class)
 
         # Set icon from entity_specifics if available
         entity_specifics = periph_info.get("entity_specifics", {})
@@ -403,16 +407,6 @@ class EedomusSensor(EedomusEntity, SensorEntity):
                 value,
             )
             return None  # Return None if not numeric
-
-    @property
-    def state_class(self):
-        """Return the state class of the sensor."""
-        # Text sensors should not have a state class
-        if hasattr(self, "_attr_device_class") and self._attr_device_class is None:
-            return None
-        # For numeric sensors, we could add measurement state class
-        # But for now, we'll keep it simple
-        return None
 
     @property
     def extra_state_attributes(self):
