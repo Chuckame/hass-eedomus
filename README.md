@@ -308,7 +308,9 @@ An entity that changes keeps its object ID, name, area, icon, labels and other c
 
 ### Binary sensors
 
-A door or window opening detector has a usage the mapping does not know, so it used to be a sensor showing `0` or `100`. It is now a `binary_sensor`, on when open, when its Z-Wave identity says it is a binary sensor (generic type `20`, or class 48 among its supported classes) and its value list holds exactly `0` and `100`. A peripheral mapped by the usage (motion, smoke, flood...), an actuator, or a peripheral your YAML mapping maps explicitly stays what it is. **Always expose as binary sensors** turns any other sensor into a binary sensor, on whenever its value is not `0`; unselecting it brings the sensor back.
+A door or window opening detector has a usage the mapping does not know, so it used to be a sensor showing `0` or `100`. It is now a `binary_sensor`, on when open, when its Z-Wave identity says it is a detector (generic type `20` or `7`, or class 48 among its supported classes) and its value list holds `0` and `100`, or is empty because you deleted its values on the box. A peripheral mapped by the usage (motion, smoke, flood...), an actuator, or a peripheral your YAML mapping maps explicitly stays what it is. **Always expose as binary sensors** turns any other sensor into a binary sensor, on whenever its value is not `0`; unselecting it brings the sensor back.
+
+Some opening and motion detectors have other values, such as `50` for a vibration or a removal and `60` for a tilt. They say neither that the door is open nor that someone moves, so the state stays what it was. The `eedomus_value` attribute shows the text of the box (`Vibration`, or `50` if you renamed or deleted it): use it as the trigger of an automation. A sensor that is only forced is still on for any value but `0`.
 
 The device class comes from the eedomus usage when it tells one; otherwise there is none: choose **Show as** (door, window, opening...) in the settings of the entity. Home Assistant keeps that choice across reloads, and when the entity goes back to a sensor and then to a binary sensor again.
 

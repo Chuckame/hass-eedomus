@@ -4,6 +4,14 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- Opening and motion detectors with other values than 0 and 100, such as 50
+  for a vibration or 60 for a tilt: such a value no longer reads as open or as a motion, the
+  state stays what it was. New attribute `eedomus_value` on the binary
+  sensors: the text of the box (`Vibration`), to trigger automations. The
+  opening detectors with such values, and the Z-Wave notification sensors
+  (generic type 7) with 0 and 100, are now binary sensors too: their former
+  sensor moves as below, and **its history is lost**. A detector whose
+  values were deleted on the box stays a binary sensor
 - The setup and **Reconfigure** have a new step, after the connection, to
   choose the Home Assistant area of each eedomus room (option
   `room_areas`). A mapped room always goes to its area, even with

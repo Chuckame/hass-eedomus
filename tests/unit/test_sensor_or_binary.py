@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -13,9 +14,11 @@ from custom_components.eedomus.mapping_registry import (
 )
 from custom_components.eedomus.sensor_or_binary import (
     CHOSEN_KEY,
+    DETECTOR_KEY,
     apply_binary_sensors,
     choices,
     is_binary_detector,
+    is_event,
 )
 
 pytestmark = pytest.mark.unit
@@ -40,10 +43,21 @@ BINARY = {**OFF_ON, "GENERIC": "20"}
         {**BINARY, "values": _values("100", "0")},
         {**BINARY, "values": _values(0, "100.0")},
         {**BINARY, "value_type": "LIST"},
+        # A notification sensor
+        {**OFF_ON, "GENERIC": "7"},
+        # Other values are events
+        {**BINARY, "values": _values("0", "50", "100")},
+        {**BINARY, "values": _values("0", "100", "-9999")},
+        {**BINARY, "values": _values("0", "50", "60", "100")},
+        {**BINARY, "GENERIC": "", "SUPPORTED_CLASSES": "48"}
+        | {"values": _values("0", "50", "100")},
+        # Its values were deleted on the box
+        {**BINARY, "values": []},
+        {**BINARY, "values": None},
     ],
 )
 def test_binary_detector(periph):
-    """A Z-Wave binary sensor whose values are 0 and 100."""
+    """A Z-Wave detector whose values include 0 and 100."""
     assert is_binary_detector(periph)
 
 
@@ -65,18 +79,52 @@ def test_binary_detector(periph):
         {**BINARY, "value_type": "float", "values": []},
         {**BINARY, "value_type": None},
         {**BINARY, "values": _values("0", "1")},
-        {**BINARY, "values": _values("0", "50", "100")},
-        {**BINARY, "values": _values("0", "100", "-9999")},
+        # A module of another type: its other values may be levels
+        {**OFF_ON, "GENERIC": "11", "SUPPORTED_CLASSES": "38,48"}
+        | {"values": _values("0", "50", "100")},
+        {**BINARY, "values": _values("0", "50")},
         {**BINARY, "values": _values("0")},
         {**BINARY, "values": _values("0", "0")},
-        {**BINARY, "values": _values("0", "100", "100")},
         {**BINARY, "values": ["0", "100"]},
-        {**BINARY, "values": None},
+        {**BINARY, "GENERIC": "10", "SUPPORTED_CLASSES": "37,48", "values": []},
+        {**BINARY, "GENERIC": "", "values": []},
     ],
 )
 def test_not_a_binary_detector(periph):
     """Anything else is not one."""
     assert not is_binary_detector(periph)
+
+
+WITH_EVENTS = {"value_type": "list", "values": _values("0", "50", "100")}
+DETECTOR = {**WITH_EVENTS, DETECTOR_KEY: True}
+MOTION = {**WITH_EVENTS, "ha_subtype": "motion"}
+
+
+@pytest.mark.parametrize(
+    ("periph", "value", "expected"),
+    [
+        (DETECTOR, "50", True),
+        (DETECTOR, "0", False),
+        (DETECTOR, "100", False),
+        (DETECTOR, "", False),
+        (DETECTOR, None, False),
+        # Hidden on the box, so maybe not listed
+        (DETECTOR, "60", True),
+        (MOTION, "50", True),
+        (MOTION, "100", False),
+        # Deleted on the box, or not returned
+        ({DETECTOR_KEY: True}, "50", True),
+        ({"ha_subtype": "motion", "values": []}, "50", True),
+        # Another meaning of on
+        ({**MOTION, "values": _values("0", "1")}, "1", False),
+        # Any value is worth an alert, or forced by the user: on if not 0
+        ({**WITH_EVENTS, "ha_subtype": "smoke"}, "50", False),
+        ({**WITH_EVENTS, DETECTOR_KEY: False}, "50", False),
+    ],
+)
+def test_event(periph, value, expected):
+    """A value of a detector, neither 0 nor 100."""
+    assert is_event({**periph, "last_value": value}) is expected
 
 
 class TestApply:
@@ -111,6 +159,7 @@ class TestApply:
             "7": ("binary_sensor", "motion"),
         }
         assert data["1"][CHOSEN_KEY] is True
+        assert data["1"][DETECTOR_KEY] is True
         assert CHOSEN_KEY not in data["7"]
         # The panel reads the last registration
         (registered,) = get_mapping_registry()
@@ -119,6 +168,17 @@ class TestApply:
             "binary_sensor",
         )
         assert registered["entry_id"] == "01TEST"
+
+    def test_without_values(self):
+        """Deleted on the box; but not when the box did not return them."""
+        sensor = {**BINARY, "values": [], "ha_entity": "sensor", "ha_subtype": "x"}
+        assert self._apply({"1": dict(sensor)}) == {"1": ("binary_sensor", "")}
+        data = {"1": dict(sensor)}
+        with patch(
+            "custom_components.eedomus.sensor_or_binary._registered_binary_sensors",
+            return_value=set(),
+        ):
+            assert self._apply(data, complete=False) == {"1": ("sensor", "x")}
 
     def test_forced(self, caplog):
         """Any sensor, even one the user mapped; nothing else."""
@@ -136,6 +196,7 @@ class TestApply:
             "3": ("light", ""),
             "4": ("sensor", "t"),
         }
+        assert data["1"][DETECTOR_KEY] is False
         assert "Peripheral 3 cannot be forced to a binary sensor" in caplog.text
         assert "Peripheral 42 cannot be forced" in caplog.text
         assert "Peripheral 1 cannot" not in caplog.text

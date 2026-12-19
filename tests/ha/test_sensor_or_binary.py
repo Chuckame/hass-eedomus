@@ -27,6 +27,8 @@ SMOKE_ID = "1000066"
 FLOOD_ID = "1000067"
 SHUTTER_ID = "1000068"
 RELAY_ID = "1000069"
+WINDOW_ID = "1000070"
+HALL_MOTION_ID = "1000071"
 
 # A usage the mapping does not know
 UNKNOWN_USAGE = "96"
@@ -39,6 +41,13 @@ def _values(*pairs: tuple[str, str]) -> list[dict[str, str]]:
 OFF_ON = {"value_type": "list", "values": _values(("0", "Closed"), ("100", "Open"))}
 # A Z-Wave binary sensor: generic type 0x20, command class 48
 BINARY = {**OFF_ON, "GENERIC": "20", "SUPPORTED_CLASSES": "48,113,128,132"}
+# One that also reports the vibrations
+VIBRATION = {
+    **BINARY,
+    "values": _values(
+        ("0", "Closed"), ("50", "Vibration"), ("60", "Tilt"), ("100", "Open")
+    ),
+}
 
 
 @pytest.fixture
@@ -86,6 +95,8 @@ def box(box: FakeEedomusBox) -> FakeEedomusBox:
         SUPPORTED_CLASSES="37,39",
         last_value="100",
     )
+    box.add(WINDOW_ID, "Window", UNKNOWN_USAGE, **VIBRATION, last_value="0")
+    box.add(HALL_MOTION_ID, "Hall motion", "37", **VIBRATION, last_value="0")
     return box
 
 
@@ -168,6 +179,76 @@ async def test_follows_the_box(
         box.update(DOOR_ID, last_value=value)
         await full_refresh()
         assert hass.states.get(entity_id).state == state
+
+
+@pytest.mark.parametrize("periph_id", [WINDOW_ID, HALL_MOTION_ID])
+async def test_vibration(
+    hass: HomeAssistant,
+    box: FakeEedomusBox,
+    init_integration: MockConfigEntry,
+    full_refresh,
+    periph_id: str,
+) -> None:
+    """A vibration is neither open nor closed: the state stays."""
+    entity_id = f"binary_sensor.eedomus_{periph_id}"
+    for value, state, text in (
+        ("50", "off", "Vibration"),
+        ("100", "on", "Open"),
+        ("60", "on", "Tilt"),
+        ("0", "off", "Closed"),
+    ):
+        box.update(periph_id, last_value=value, last_value_text=text)
+        await full_refresh()
+        shown = hass.states.get(entity_id)
+        assert (shown.state, shown.attributes["eedomus_value"]) == (state, text)
+
+
+@pytest.mark.parametrize("value", ["0", "100"])
+async def test_vibration_at_startup(
+    hass: HomeAssistant,
+    box: FakeEedomusBox,
+    init_integration: MockConfigEntry,
+    full_refresh,
+    value: str,
+) -> None:
+    """The state before the vibration is restored."""
+    entity_id = f"binary_sensor.eedomus_{WINDOW_ID}"
+    box.update(WINDOW_ID, last_value=value)
+    await full_refresh()
+    state = hass.states.get(entity_id).state
+    box.update(WINDOW_ID, last_value="50")
+    await _reload(hass, init_integration)
+    assert hass.states.get(entity_id).state == state
+
+
+async def test_values_deleted_on_the_box(
+    hass: HomeAssistant,
+    box: FakeEedomusBox,
+    init_integration: MockConfigEntry,
+    full_refresh,
+) -> None:
+    """Without its value list, a detector stays the same binary sensor."""
+    box.update(WINDOW_ID, values=[], last_value_text="")
+    await _reload(hass, init_integration)
+    assert _domains(hass, init_integration, WINDOW_ID) == {"binary_sensor"}
+    entity_id = f"binary_sensor.eedomus_{WINDOW_ID}"
+    for value, state in (("100", "on"), ("50", "on"), ("0", "off")):
+        box.update(WINDOW_ID, last_value=value)
+        await full_refresh()
+        shown = hass.states.get(entity_id)
+        assert (shown.state, shown.attributes["eedomus_value"]) == (state, value)
+
+
+async def test_vibration_never_seen_before(
+    hass: HomeAssistant, box: FakeEedomusBox, config_entry: MockConfigEntry
+) -> None:
+    """Unknown rather than wrong, until it opens or closes."""
+    box.update(WINDOW_ID, last_value="50")
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(f"binary_sensor.eedomus_{WINDOW_ID}").state == "unknown"
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
 
 
 async def test_mapped_by_the_user(

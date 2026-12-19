@@ -9,11 +9,15 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import COORDINATOR, DOMAIN
 from .entity import EedomusEntity
 from .log import get_logger
+from .sensor_or_binary import is_event
+from .value_resolver import resolve_display_value
 
 _LOGGER = get_logger(__name__)
 
@@ -108,13 +112,37 @@ async def async_setup_entry(
     async_add_entities(binary_sensors, True)
 
 
-class EedomusBinarySensor(EedomusEntity, BinarySensorEntity):
+class EedomusBinarySensor(EedomusEntity, BinarySensorEntity, RestoreEntity):
     """Representation of an eedomus binary sensor."""
 
     def __init__(self, coordinator, periph_id):
         """Initialize the binary sensor."""
         super().__init__(coordinator, periph_id)
         _LOGGER.debug("Initializing binary sensor entity for periph_id=%s", periph_id)
+        # The state before an event such as a vibration, which has none
+        self._state_before_event: bool | None = None
+        self._remember_state()
+
+    def _remember_state(self) -> None:
+        """Keep the state, unless the value is an event."""
+        periph_data = self._get_periph_data()
+        if not periph_data or is_event(periph_data):
+            return
+        if (is_on := self.is_on) is not None:
+            self._state_before_event = is_on
+
+    def _handle_coordinator_update(self) -> None:
+        """Keep the state before writing the new one."""
+        self._remember_state()
+        super()._handle_coordinator_update()
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the state when the box only knows about an event."""
+        if self._state_before_event is None:
+            last_state = await self.async_get_last_state()
+            if last_state and last_state.state in (STATE_OFF, STATE_ON):
+                self._state_before_event = last_state.state == STATE_ON
+        await super().async_added_to_hass()
 
     @property
     def is_on(self) -> bool | None:
@@ -128,6 +156,9 @@ class EedomusBinarySensor(EedomusEntity, BinarySensorEntity):
 
         value = periph_data.get("last_value")
         _LOGGER.debug("Binary sensor %s is_on: %s", self._periph_id, value)
+
+        if is_event(periph_data):
+            return self._state_before_event
 
         # On for any value but 0; unknown without a number ("", "None"...)
         try:
@@ -183,5 +214,8 @@ class EedomusBinarySensor(EedomusEntity, BinarySensorEntity):
             attrs["history"] = periph_data["history"]
         if "value_list" in periph_data:
             attrs["value_list"] = periph_data["value_list"]
+        # What the box shows, as it may be an event: "Vibration"
+        if (text := resolve_display_value(periph_data)) is not None:
+            attrs["eedomus_value"] = text
 
         return attrs
