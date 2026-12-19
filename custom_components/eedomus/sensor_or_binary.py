@@ -2,11 +2,16 @@
 
 A door or window opening detector has a usage the mapping does not know: it
 used to be a sensor showing 0 or 100. Its Z-Wave identity tells what it is:
-a binary sensor (generic type 0x20, or command class 48), whose value list
-holds exactly 0 and 100. The user can also force any sensor to be a binary
-sensor, on whenever its value is not 0.
+a binary sensor (generic type 0x20, or command class 48) or a notification
+sensor (generic type 0x07), whose value list holds 0 and 100. The user can
+also force any sensor to be a binary sensor, on whenever its value is not 0.
+
+The value list may hold other values, such as 50 for a vibration or 60 for a
+tilt: these are events, which tell nothing about being open or closed. The
+user may also have deleted it on the box: the Z-Wave identity is then enough.
 
 - `is_binary_detector` decides for one peripheral;
+- `is_event` tells the events from the states;
 - `apply_binary_sensors` applies it once, right after the mapping;
 - `async_move_entities` brings the entity registry in line at setup.
 """
@@ -26,11 +31,16 @@ _LOGGER = get_logger(__name__)
 
 # Set on the peripherals made binary sensors here
 CHOSEN_KEY = "binary_sensor_chosen"
+# Set on those of them that are detectors, not merely forced by the user
+DETECTOR_KEY = "binary_sensor_detector"
 
-# GENERIC_TYPE_SENSOR_BINARY: the box gives the generic type in hexadecimal
-_GENERIC_SENSOR_BINARY = "20"
+# GENERIC_TYPE_SENSOR_BINARY and GENERIC_TYPE_SENSOR_NOTIFICATION: the box
+# gives the generic type in hexadecimal
+_GENERIC_DETECTORS = ("20", "7", "07")
 # COMMAND_CLASS_SENSOR_BINARY
 _SENSOR_BINARY = "48"
+
+_OFF_ON = {0, 100}
 
 
 def _classes(periph: dict) -> set[str]:
@@ -50,23 +60,50 @@ def _number(value) -> float | None:
         return None
 
 
-def has_off_on_values(periph: dict) -> bool:
-    """Tell whether the value list of a peripheral holds exactly 0 and 100."""
+def _listed_values(periph: dict) -> set[float | None]:
+    """Return the numbers in the value list of a peripheral."""
     if normalize_value_type(periph.get("value_type")) not in LIST_TYPES:
-        return False
+        return set()
     values = periph.get("values")
-    if not isinstance(values, list) or len(values) != 2:
-        return False
-    numbers = {_number(v.get("value")) for v in values if isinstance(v, dict)}
-    return numbers == {0, 100}
+    if not isinstance(values, list):
+        return set()
+    return {_number(v.get("value")) for v in values if isinstance(v, dict)}
+
+
+def _has_empty_list(periph: dict) -> bool:
+    """Tell whether a peripheral has a value list, without any value in it."""
+    return normalize_value_type(
+        periph.get("value_type")
+    ) in LIST_TYPES and not periph.get("values")
 
 
 def is_binary_detector(periph: dict) -> bool:
-    """Tell whether a peripheral is a Z-Wave binary sensor reporting 0 or 100."""
+    """Tell whether a peripheral is a Z-Wave detector reporting 0 or 100."""
+    listed = _listed_values(periph)
+    if not _OFF_ON <= listed and not _has_empty_list(periph):
+        return False
     generic = str(periph.get("GENERIC") or "").strip().upper()
-    return has_off_on_values(periph) and (
-        generic == _GENERIC_SENSOR_BINARY or _SENSOR_BINARY in _classes(periph)
-    )
+    if generic in _GENERIC_DETECTORS:
+        return True
+    # Other modules support class 48 too: their other values may be levels
+    return _SENSOR_BINARY in _classes(periph) and (not generic or listed == _OFF_ON)
+
+
+def is_event(periph: dict) -> bool:
+    """Tell whether the value of a binary sensor is an event, not a state.
+
+    A vibration (50) says neither that a door is open nor that someone moves.
+    Only for the opening and motion detectors: for the others, such as smoke
+    detectors, any value but 0 is worth an alert.
+    """
+    if not periph.get(DETECTOR_KEY) and periph.get("ha_subtype") != "motion":
+        return False
+    value = _number(periph.get("last_value"))
+    if value is None or value in _OFF_ON:
+        return False
+    # Even a value that is not listed: the box can hide some. A list without
+    # 0 and 100 has its own meaning of on.
+    return not periph.get("values") or _OFF_ON <= _listed_values(periph)
 
 
 def choices(data: dict[str, dict]) -> dict[str, dict]:
@@ -105,8 +142,8 @@ def apply_binary_sensors(hass, entry, data: dict[str, dict], complete: bool) -> 
             justification = "Exposed as a binary sensor by the integration options"
         elif periph.get(MAPPED_BY_USER):
             continue
-        elif is_binary_detector(periph):
-            justification = "Z-Wave binary sensor whose values are 0 and 100"
+        elif is_binary_detector(periph) and (complete or periph.get("values")):
+            justification = "Z-Wave detector whose values are 0 and 100"
         elif periph_id in registered:
             justification = "Stays a binary sensor: the box did not return everything"
         else:
@@ -116,6 +153,7 @@ def apply_binary_sensors(hass, entry, data: dict[str, dict], complete: bool) -> 
             ha_entity="binary_sensor", ha_subtype="", justification=justification
         )
         periph[CHOSEN_KEY] = True
+        periph[DETECTOR_KEY] = periph_id not in forced or is_binary_detector(periph)
         register_device_mapping(
             periph,
             periph.get("name", ""),
