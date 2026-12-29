@@ -95,6 +95,8 @@ Quand la box refuse les identifiants, Home Assistant en demande de nouveaux : su
 | `ignored_peripherals` | liste | - | Périphériques tenus à l'écart de Home Assistant (voir ci-dessous) |
 | `auto_cleanup` | booléen | `true` | Retire de Home Assistant les périphériques supprimés sur la box (voir ci-dessous) |
 | `create_areas` | booléen | `true` | Place un nouvel appareil dans la pièce du même nom que sur eedomus (voir ci-dessous) |
+| `unavailable_after_battery` | entier | `0` | Heures sans contact avant qu'un appareil sur piles soit indisponible, `0` : jamais (voir ci-dessous) |
+| `unavailable_after_mains` | entier | `0` | Idem pour les appareils sur secteur |
 | `rename_entity_ids` | action | - | Renomme les identifiants d'entité existants (voir ci-dessous) ; exécutée une fois à la validation, jamais enregistrée |
 
 ### Des états plus rapides
@@ -190,7 +192,23 @@ L'option `auto_cleanup` désactive ce comportement.
 | Valeur ou texte indiquant que le périphérique est injoignable (`unreachable`, `Non joignable`, `-9999`) | `unavailable` (indisponible) |
 | Dernière valeur connue | Cette valeur |
 
-L'API eedomus ne dit pas qu'un périphérique ne communique plus : la box continue d'indiquer sa dernière valeur et son dernier niveau de batterie, et Home Assistant aussi.
+L'API eedomus ne dit pas qu'un périphérique ne communique plus : la box continue d'indiquer sa dernière valeur et son dernier niveau de batterie, et Home Assistant aussi, sauf si vous réglez un délai comme ci-dessous.
+
+### Dernier contact et appareils silencieux
+
+Chaque appareil Z-Wave, Zigbee ou sur piles a un capteur de diagnostic **Dernier contact**. Son attribut `power_source` (`battery` ou `mains`) indique laquelle de ces options s'applique à l'appareil :
+
+- `unavailable_after_battery` : le module remonte un niveau de batterie, ou déclare fonctionner sur piles ;
+- `unavailable_after_mains` : les autres modules Z-Wave et Zigbee.
+
+Après ce nombre d'heures sans contact, toutes les entités de l'appareil deviennent indisponibles, sauf **Dernier contact**. Elles reviennent au contact suivant. `0`, la valeur par défaut, désactive ce comportement. Les autres périphériques (virtuels, scripts, programmations, HTTP...) ne sont jamais concernés.
+
+**Ce n'est pas le `last_seen` de Zigbee2MQTT** : l'API eedomus ne donne pas la dernière communication radio. Le dernier contact est la valeur la plus récente de l'un des périphériques de l'appareil, ou le dernier appel du webhook (même avec une valeur identique). Un appareil qui communique sans nouvelle valeur paraît silencieux :
+
+- sur piles, choisissez un délai plus long que le plus long silence normal : une température change en quelques heures, mais une fenêtre peut rester fermée des semaines ;
+- sur secteur, une lumière que personne n'utilise devient indisponible, et **Home Assistant ne peut pas commander un appareil indisponible**. Laissez `0` sauf si tous ces appareils remontent régulièrement des valeurs (mesure de consommation...).
+
+Les dates des appels du webhook sont perdues au redémarrage de l'intégration.
 
 ### Périphériques inclus
 

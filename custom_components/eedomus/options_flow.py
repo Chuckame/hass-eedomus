@@ -37,6 +37,8 @@ from .const import (
     CONF_RELAYS_AS_SWITCH,
     CONF_RENAME_ENTITY_IDS,
     CONF_SCAN_INTERVAL,
+    CONF_UNAVAILABLE_AFTER_BATTERY,
+    CONF_UNAVAILABLE_AFTER_MAINS,
     CONF_USE_YAML,
     CONF_WEBHOOK_BOX_ONLY,
     CONF_YAML_CONTENT,
@@ -54,6 +56,7 @@ from .const import (
     DEFAULT_PHP_FALLBACK_SCRIPT_NAME,
     DEFAULT_PHP_FALLBACK_TIMEOUT,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_UNAVAILABLE_AFTER,
     DEFAULT_WEBHOOK_BOX_ONLY,
     DEVICE_SCHEMA,
     MIN_SCAN_INTERVAL,
@@ -100,6 +103,8 @@ _OPTION_DEFAULTS = {
     CONF_IGNORED_PERIPHERALS: [],
     CONF_AUTO_CLEANUP: DEFAULT_AUTO_CLEANUP,
     CONF_CREATE_AREAS: DEFAULT_CREATE_AREAS,
+    CONF_UNAVAILABLE_AFTER_BATTERY: DEFAULT_UNAVAILABLE_AFTER,
+    CONF_UNAVAILABLE_AFTER_MAINS: DEFAULT_UNAVAILABLE_AFTER,
 }
 
 
@@ -306,6 +311,14 @@ class EedomusOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_CREATE_AREAS, default=current[CONF_CREATE_AREAS]
                     ): bool,
+                    vol.Optional(
+                        CONF_UNAVAILABLE_AFTER_BATTERY,
+                        default=current[CONF_UNAVAILABLE_AFTER_BATTERY],
+                    ): vol.All(int, vol.Range(min=0)),
+                    vol.Optional(
+                        CONF_UNAVAILABLE_AFTER_MAINS,
+                        default=current[CONF_UNAVAILABLE_AFTER_MAINS],
+                    ): vol.All(int, vol.Range(min=0)),
                     vol.Optional(
                         CONF_RENAME_ENTITY_IDS,
                         default=current.get(CONF_RENAME_ENTITY_IDS, False),

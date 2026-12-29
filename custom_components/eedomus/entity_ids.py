@@ -28,6 +28,7 @@ _OBJECT_ID_RULES = (
     ("select", re.compile(r"([0-9]+)_select"), ""),
     ("climate", re.compile(r"([0-9]+)_climate"), ""),
     ("sensor", re.compile(r"([0-9]+)_battery"), "_battery"),
+    ("sensor", re.compile(r"([0-9]+)_last_contact"), "_last_contact"),
     ("sensor", re.compile(r"eedomus_([0-9]+)_history"), "_history"),
     (
         "sensor",

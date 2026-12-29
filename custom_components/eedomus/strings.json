@@ -197,6 +197,8 @@
           "ignored_peripherals": "Peripherals to ignore",
           "auto_cleanup": "Remove the peripherals deleted on the box",
           "create_areas": "Put the new devices in their eedomus room",
+          "unavailable_after_battery": "Devices on batteries: unavailable after (hours without contact, 0: never)",
+          "unavailable_after_mains": "Mains-powered devices: unavailable after (hours without contact, 0: never)",
           "rename_entity_ids": "Rename existing entity IDs to eedomus_[API code]"
         },
         "data_description": {
@@ -209,6 +211,8 @@
           "ignored_peripherals": "These peripherals are kept out of Home Assistant: no entity, no history import. Those it already has are removed, with their device, when you submit the form; unselect them to get them back. Nothing is ever deleted on the box. What relies on an ignored peripheral does without it: an RGBW light has no color when one of its channels is ignored.",
           "auto_cleanup": "When a peripheral is deleted on the eedomus box, its entities and its device are removed from Home Assistant 15 minutes later. Nothing is ever deleted on the box. As a safeguard, nothing is removed when more than 30% of the peripherals are missing at once.",
           "create_areas": "A new device goes in the Home Assistant area named after its eedomus room, which is created when it does not exist. Turn this option off to place the devices yourself. The devices already created keep their area.",
+          "unavailable_after_battery": "The eedomus API does not give the last radio communication: the last contact is the most recent value of any peripheral of the device, or the last webhook call. A door that stays closed gives no sign of life: choose a delay longer than the longest normal silence of your sensors, several days for instance.",
+          "unavailable_after_mains": "Same rule as above, for the Z-Wave and Zigbee devices without a battery. Beware: a light nobody uses gives no sign of life either, and Home Assistant cannot control an unavailable device. Leave 0 unless all your mains-powered devices report values regularly.",
           "rename_entity_ids": "One-time action, run when you submit the form. The entities of this box get an ID based on their eedomus API code, which does not depend on the name of the peripheral. History and statistics are kept. Warning: automations, scripts and dashboards that use the old entity IDs are not rewritten, you have to update them yourself."
         }
       }
@@ -313,6 +317,9 @@
       }
     },
     "sensor": {
+      "last_contact": {
+        "name": "Last contact"
+      },
       "unknown_device": {
         "name": "Unknown Device ({periph_id})"
       },

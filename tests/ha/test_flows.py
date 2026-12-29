@@ -39,6 +39,8 @@ RUNTIME_DEFAULTS = {
     "ignored_peripherals": [],
     "auto_cleanup": True,
     "create_areas": True,
+    "unavailable_after_battery": 0,
+    "unavailable_after_mains": 0,
 }
 # Multiple selectors have no default: it would come back once cleared
 SELECTORS = {

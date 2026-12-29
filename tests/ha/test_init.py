@@ -39,6 +39,11 @@ EXPECTED_ENTITIES = {
     ("binary_sensor", BATTERY_ID): "off",
     ("sensor", f"{BATTERY_ID}_battery"): "80",
     ("select", f"{SELECT_ID}_select"): "Reading",
+    # Noon in the time zone of the tests, US/Pacific
+    **{
+        ("sensor", f"{periph_id}_last_contact"): "2026-01-01T20:00:00+00:00"
+        for periph_id in (RELAY_ID, DIMMER_ID, MULTI_PARENT_ID, BATTERY_ID)
+    },
 }
 
 
@@ -159,7 +164,7 @@ async def test_parent_missing_from_the_box(
     await _setup(hass, config_entry)
 
     for (domain, key), state in EXPECTED_ENTITIES.items():
-        if key != MULTI_PARENT_ID:
+        if not key.startswith(MULTI_PARENT_ID):
             assert _state(hass, config_entry, domain, key).state == state
 
 

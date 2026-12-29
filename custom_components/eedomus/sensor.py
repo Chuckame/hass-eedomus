@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity
+from datetime import datetime
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
@@ -15,6 +18,7 @@ from .entity import (
     map_device_to_ha_entity,
     periph_id_sort_key,
 )
+from .last_contact import last_contact, power_source
 from .log import get_logger
 from .text_sensor import EedomusTextSensor
 from .units import sensor_class_and_unit, sensor_state_class
@@ -134,6 +138,14 @@ async def async_setup_entry(
     for periph_id, redundant_ids in _battery_peripherals(all_peripherals).items():
         entities.append(EedomusBatterySensor(coordinator, periph_id))
         _remove_battery_sensors(hass, entry, redundant_ids)
+
+    # Create one last contact sensor per physical device
+    device_ids = {
+        device_periph_id(all_peripherals, periph_id) for periph_id in all_peripherals
+    }
+    for device_id in sorted(device_ids, key=periph_id_sort_key):
+        if power_source(coordinator, device_id):
+            entities.append(EedomusLastContactSensor(coordinator, device_id))
 
     # Add timing sensors if they exist in the coordinator
     if hasattr(coordinator, "_timing_sensors") and coordinator._timing_sensors:
@@ -567,7 +579,7 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
     @property
     def available(self) -> bool:
         """Return True if battery data is available."""
-        return self.native_value is not None
+        return self.native_value is not None and not self._is_silent()
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -601,3 +613,34 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
         _LOGGER.debug(
             "🔋 Updated battery sensor %s: %s%%", self._log_name, self.native_value
         )
+
+
+class EedomusLastContactSensor(EedomusEntity, SensorEntity):
+    """Last contact of a device (see last_contact.py)."""
+
+    _attr_translation_key = "last_contact"
+
+    def __init__(self, coordinator, periph_id):
+        """Initialize the last contact sensor."""
+        super().__init__(coordinator, periph_id)
+        self._attr_unique_id = f"{self._entry_prefix}_{periph_id}_last_contact"
+        self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def _update_name(self) -> None:
+        """Keep the translated name: it does not depend on the box."""
+
+    @property
+    def available(self) -> bool:
+        """Stay available for a silent device: that is when it is useful."""
+        return self.coordinator.last_update_success
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the date of the last contact."""
+        return last_contact(self.coordinator, self._periph_id)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Return which of the two timeouts applies to the device."""
+        return {"power_source": power_source(self.coordinator, self._periph_id)}

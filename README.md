@@ -262,6 +262,8 @@ When the box rejects the credentials, Home Assistant asks for new ones: follow t
 | `ignored_peripherals` | list | - | Peripherals kept out of Home Assistant (see below) |
 | `auto_cleanup` | boolean | `true` | Remove from Home Assistant the peripherals deleted on the box (see below) |
 | `create_areas` | boolean | `true` | Put a new device in the area named after its eedomus room (see below) |
+| `unavailable_after_battery` | integer | `0` | Hours without contact before a device on batteries is unavailable, `0`: never (see below) |
+| `unavailable_after_mains` | integer | `0` | Same for the mains-powered devices |
 | `rename_entity_ids` | action | - | Rename the existing entity IDs (see below); run once on submit, never stored |
 
 ### Faster states
@@ -357,7 +359,23 @@ The `auto_cleanup` option turns this off.
 | Value or text that says the peripheral cannot be reached (`unreachable`, `Non joignable`, `-9999`) | `unavailable` |
 | Last known value | That value |
 
-The eedomus API does not tell that a peripheral stopped communicating: the box goes on reporting its last value and its last battery level, and so does Home Assistant.
+The eedomus API does not tell that a peripheral stopped communicating: the box goes on reporting its last value and its last battery level, and so does Home Assistant, unless you set a delay as below.
+
+### Last contact and silent devices
+
+Each Z-Wave, Zigbee or battery-powered device has a diagnostic sensor **Last contact**. Its `power_source` attribute (`battery` or `mains`) tells which of these options applies to the device:
+
+- `unavailable_after_battery`: the module reports a battery level, or declares that it runs on batteries;
+- `unavailable_after_mains`: the other Z-Wave and Zigbee modules.
+
+After that many hours without contact, all the entities of the device become unavailable, except **Last contact**. They come back with the next contact. `0`, the default, turns this off. The other peripherals (virtual, scripts, programs, HTTP...) are never concerned.
+
+**This is not the `last_seen` of Zigbee2MQTT**: the eedomus API does not give the last radio communication. The last contact is the most recent value of any peripheral of the device, or the last call to the webhook (even with the same value). A device that communicates without any new value looks silent:
+
+- on batteries, choose a delay longer than the longest normal silence: a temperature sensor changes every few hours, but a window may stay closed for weeks;
+- on mains power, a light nobody uses becomes unavailable, and **Home Assistant cannot control an unavailable device**. Leave `0` unless all of these devices report values regularly (power metering...).
+
+The dates of the webhook calls are lost when the integration restarts.
 
 ### Included peripherals
 

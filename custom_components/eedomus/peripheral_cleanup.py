@@ -170,6 +170,16 @@ def _remove_empty_child_devices(hass, entry, data: dict) -> None:
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
+    entity_registry = er.async_get(hass)
+    for periph_id in data:
+        if hosting_periph_id(data, periph_id) == periph_id:
+            continue
+        # One per device: the child had its own along with its device
+        if entity_id := entity_registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_{periph_id}_last_contact"
+        ):
+            entity_registry.async_remove(entity_id)
+
     device_registry = dr.async_get(hass)
     for device in list(
         dr.async_entries_for_config_entry(device_registry, entry.entry_id)
@@ -179,7 +189,7 @@ def _remove_empty_child_devices(hass, entry, data: dict) -> None:
             periph_id in data
             and hosting_periph_id(data, periph_id) != periph_id
             and not er.async_entries_for_device(
-                er.async_get(hass), device.id, include_disabled_entities=True
+                entity_registry, device.id, include_disabled_entities=True
             )
         ):
             device_registry.async_remove_device(device.id)

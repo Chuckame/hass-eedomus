@@ -54,6 +54,11 @@ CONF_REMOVE_ENTITIES = "remove_entities"
 # Remove from Home Assistant the peripherals deleted on the box
 CONF_AUTO_CLEANUP = "auto_cleanup"
 DEFAULT_AUTO_CLEANUP = True
+# Hours without contact before a device is unavailable, 0: never
+# (see last_contact.py)
+CONF_UNAVAILABLE_AFTER_BATTERY = "unavailable_after_battery"
+CONF_UNAVAILABLE_AFTER_MAINS = "unavailable_after_mains"
+DEFAULT_UNAVAILABLE_AFTER = 0
 # Put each new device in the area named after its eedomus room
 CONF_CREATE_AREAS = "create_areas"
 DEFAULT_CREATE_AREAS = True

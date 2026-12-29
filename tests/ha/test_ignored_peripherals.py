@@ -378,7 +378,14 @@ class TestParents:
         await _ignore(hass, init_integration, MULTI_PARENT_ID)
 
         after = _entities(hass, init_integration)
-        assert after == {k: v for k, v in before.items() if k != MULTI_PARENT_ID}
+        # One last contact per device
+        contacts = {
+            f"{child}_last_contact": f"sensor.eedomus_{child}_last_contact"
+            for child in (MULTI_CHILD_1_ID, MULTI_CHILD_2_ID)
+        }
+        assert after == contacts | {
+            k: v for k, v in before.items() if not k.startswith(MULTI_PARENT_ID)
+        }
         for child in (MULTI_CHILD_1_ID, MULTI_CHILD_2_ID):
             assert _device_of(hass, init_integration, child) == child
         assert MULTI_PARENT_ID not in _devices(hass, init_integration)

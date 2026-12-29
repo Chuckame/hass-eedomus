@@ -39,6 +39,7 @@ from .entity import (
     map_device_to_ha_entity,
     periph_id_sort_key,
 )
+from .last_contact import LAST_PUSH, box_now, is_silent
 from .light_or_switch import apply_light_or_switch
 from .log import box_log_context, get_logger, resolve_box_tag
 from .mapping_registry import (
@@ -1300,9 +1301,13 @@ class EedomusDataUpdateCoordinator(DataUpdateCoordinator):
         if text is None:
             return False
         self._pushed_at[periph_id] = time.monotonic()
-        if value != periph.get("last_value"):
-            # Like the box: in local time
-            now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        now = box_now()
+        was_silent = is_silent(self, periph_id)
+        periph[LAST_PUSH] = now
+        if value == periph.get("last_value"):
+            if was_silent:
+                self.async_update_listeners()
+        else:
             periph.update(last_value=value, last_value_text=text, last_value_change=now)
             self.async_update_listeners()
         return True

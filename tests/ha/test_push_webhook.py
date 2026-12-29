@@ -148,10 +148,12 @@ async def test_value(
 async def test_same_value(
     call: Call, read, coordinator: EedomusDataUpdateCoordinator
 ) -> None:
-    """The date of the latest change is kept when nothing changes."""
+    """The date of the latest change is kept, only the contact is noted."""
     before = dict(coordinator.data[RELAY_ID])
     assert await call({"periph_id": RELAY_ID, "value": "0"}) is HTTPStatus.OK
-    assert coordinator.data[RELAY_ID] == before
+    after = dict(coordinator.data[RELAY_ID])
+    assert after.pop("last_push")
+    assert after == before
     assert await read() == []
 
 

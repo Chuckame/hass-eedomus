@@ -339,8 +339,19 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
 
     @property
     def available(self) -> bool:
-        """Return False as well when the box cannot reach the peripheral."""
-        return super().available and not is_unreachable(self._get_periph_data() or {})
+        """Return False as well when the peripheral is unreachable or silent."""
+        return (
+            super().available
+            and not is_unreachable(self._get_periph_data() or {})
+            and not self._is_silent()
+        )
+
+    def _is_silent(self) -> bool:
+        """Whether the device has been without contact for too long."""
+        # Imported here: last_contact builds on this module
+        from .last_contact import is_silent
+
+        return is_silent(self.coordinator, self._periph_id)
 
     @property
     def device_info(self) -> DeviceInfo:

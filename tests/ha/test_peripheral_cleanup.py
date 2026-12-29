@@ -154,7 +154,7 @@ class TestRemoval:
             for key, entity_id in _entities(hass, init_integration).items()
             if key.startswith(BATTERY_ID)
         ]
-        assert len(gone) == 2  # the motion detector and its battery
+        assert len(gone) == 3  # the motion detector, its battery and last contact
         caplog.clear()
         with caplog.at_level(logging.INFO):
             box.remove(BATTERY_ID)
@@ -412,10 +412,16 @@ class TestParents:
         assert "Removed" not in caplog.text
         assert _device(hass, init_integration, MULTI_PARENT_ID)
         del entities[MULTI_PARENT_ID]
+        del entities[f"{MULTI_PARENT_ID}_last_contact"]
         assert _entities(hass, init_integration) == entities
         assert hass.states.get(entities[MULTI_CHILD_2_ID]).state == "on"
 
         await _reload(hass, init_integration)
+
+        # One last contact per device
+        for child in (MULTI_CHILD_1_ID, MULTI_CHILD_2_ID):
+            key = f"{child}_last_contact"
+            entities[key] = f"sensor.eedomus_{key}"
 
         assert _entities(hass, init_integration) == entities
         assert hass.states.get(entities[MULTI_CHILD_2_ID]).state == "on"

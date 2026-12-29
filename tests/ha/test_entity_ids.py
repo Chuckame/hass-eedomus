@@ -49,6 +49,18 @@ EXPECTED = {
         "climate.eedomus_1000009",
         "Office thermostat",
     ),
+    **{
+        ("sensor", f"{periph_id}_last_contact"): (
+            f"sensor.eedomus_{periph_id}_last_contact",
+            f"{name} Last contact",
+        )
+        for periph_id, name in (
+            (RELAY_ID, "Hallway ceiling"),
+            (DIMMER_ID, "Living room spots"),
+            (MULTI_PARENT_ID, "Double relay"),
+            (BATTERY_ID, "Cellar motion"),
+        )
+    },
 }
 # The entity_ids given by the former releases, based on the names
 OLD_IDS = {
@@ -218,7 +230,7 @@ class TestRename:
             assert hass.states.get(OLD_IDS[key]) is None
         assert "ignoring" not in caplog.text
         assert "Renamed light.hallway_ceiling to light.eedomus_1000001" in caplog.text
-        assert "Renamed 10 of the 10 entities" in caplog.text
+        assert "Renamed 14 of the 14 entities" in caplog.text
 
     async def test_reload_waits_for_slow_entities(
         self,

@@ -4,6 +4,13 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- New diagnostic sensor **Last contact** on each Z-Wave, Zigbee or
+  battery-powered device, and new options `unavailable_after_battery` and
+  `unavailable_after_mains`: hours without contact before the entities of a
+  device become unavailable (`0`, the default: never). The eedomus API does
+  not give the last radio communication: the last contact is the most recent
+  value of any peripheral of the device, or the last webhook call. A device
+  that communicates without any new value looks silent, so choose a long delay
 - The names follow the box without a reload: a peripheral renamed on the
   box renames its device and all its entities at the next refresh. A name
   given in Home Assistant stays, and resetting it brings the current name of

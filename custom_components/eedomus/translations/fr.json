@@ -197,6 +197,8 @@
           "ignored_peripherals": "Périphériques à ignorer",
           "auto_cleanup": "Retirer les périphériques supprimés sur la box",
           "create_areas": "Placer les nouveaux appareils dans leur pièce eedomus",
+          "unavailable_after_battery": "Appareils sur piles : indisponibles après (heures sans contact, 0 : jamais)",
+          "unavailable_after_mains": "Appareils sur secteur : indisponibles après (heures sans contact, 0 : jamais)",
           "rename_entity_ids": "Renommer les identifiants d'entité existants en eedomus_[code API]"
         },
         "data_description": {
@@ -209,6 +211,8 @@
           "ignored_peripherals": "Ces périphériques restent hors de Home Assistant : aucune entité, aucun import d'historique. Ceux qui s'y trouvent déjà en sont retirés, avec leur appareil, à la validation du formulaire ; désélectionnez-les pour les retrouver. Rien n'est jamais supprimé sur la box. Ce qui s'appuie sur un périphérique ignoré s'en passe : une lumière RGBW n'a plus de couleur si l'un de ses canaux est ignoré.",
           "auto_cleanup": "Quand un périphérique est supprimé sur la box eedomus, ses entités et son appareil sont retirés de Home Assistant au bout de 15 minutes. Rien n'est jamais supprimé sur la box. Par sécurité, rien n'est retiré si plus de 30 % des périphériques manquent d'un coup.",
           "create_areas": "Un nouvel appareil est placé dans la pièce Home Assistant qui porte le nom de sa pièce eedomus, créée si elle n'existe pas. Désactivez cette option pour placer vous-même les appareils. Les appareils déjà créés gardent leur pièce.",
+          "unavailable_after_battery": "L'API eedomus ne donne pas la dernière communication radio : le dernier contact est la valeur la plus récente de l'un des périphériques de l'appareil, ou le dernier appel du webhook. Une porte qui reste fermée ne donne aucun signe de vie : choisissez un délai plus long que le plus long silence normal de vos capteurs, plusieurs jours par exemple.",
+          "unavailable_after_mains": "Même règle que ci-dessus, pour les appareils Z-Wave et Zigbee sans pile. Attention : une lumière que personne n'utilise ne donne pas non plus de signe de vie, et Home Assistant ne peut pas commander un appareil indisponible. Laissez 0 sauf si tous vos appareils sur secteur remontent régulièrement des valeurs.",
           "rename_entity_ids": "Action ponctuelle, exécutée à la validation du formulaire. Les entités de cette box reçoivent un identifiant basé sur leur code API eedomus, qui ne dépend pas du nom du périphérique. L'historique et les statistiques sont conservés. Attention : les automatisations, scripts et tableaux de bord qui utilisent les anciens identifiants ne sont pas réécrits, vous devez les mettre à jour vous-même."
         }
       }
@@ -313,6 +317,9 @@
       }
     },
     "sensor": {
+      "last_contact": {
+        "name": "Dernier contact"
+      },
       "unknown_device": {
         "name": "Périphérique inconnu ({periph_id})"
       },
