@@ -16,38 +16,51 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .entity import get_entry_prefix
+from .entity import get_entry_prefix, periph_name
 from .entity_ids import PeriphEntityIdMixin
 from .log import get_logger
 
 _LOGGER = get_logger(__name__)
 
 
-class EedomusHistorySensor(PeriphEntityIdMixin, CoordinatorEntity, SensorEntity):
+class _PeriphHistoryEntity(PeriphEntityIdMixin, CoordinatorEntity):
+    """Entity of the box about the history of a peripheral."""
+
+    _periph_id: str
+
+    @property
+    def _periph_name(self) -> str:
+        """Return the current name of the peripheral on the box."""
+        periph = (self.coordinator.data or {}).get(self._periph_id)
+        return periph_name(periph) or f"Device {self._periph_id}"
+
+
+class EedomusHistorySensor(_PeriphHistoryEntity, SensorEntity):
     """Represents historical data for a specific device.
 
     This is a dedicated entity for storing historical data with proper configuration
     to avoid UI pollution while maintaining data accessibility.
     """
 
-    def __init__(
-        self, coordinator, periph_id: str, periph_name: str, device_info: DeviceInfo
-    ):
+    def __init__(self, coordinator, periph_id: str, device_info: DeviceInfo):
         """Initialize the history sensor."""
         super().__init__(coordinator)
         self._periph_id = periph_id
-        self._periph_name = periph_name
         self._attr_unique_id = (
             f"{get_entry_prefix(coordinator)}_eedomus_{periph_id}_history"
         )
         self._attr_device_info = device_info
-        self._attr_name = f"{periph_name} (History)"
         self._attr_device_class = None
         self._attr_state_class = None
         self._attr_native_unit_of_measurement = None
         self._attr_icon = "mdi:history"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_has_entity_name = True
+
+    @property
+    def name(self) -> str:
+        """Return the name, after the one of the peripheral on the box."""
+        return f"{self._periph_name} (History)"
 
     @property
     def native_value(self):
@@ -72,28 +85,27 @@ class EedomusHistorySensor(PeriphEntityIdMixin, CoordinatorEntity, SensorEntity)
         }
 
 
-class EedomusHistoryProgressSensor(
-    PeriphEntityIdMixin, CoordinatorEntity, SensorEntity
-):
+class EedomusHistoryProgressSensor(_PeriphHistoryEntity, SensorEntity):
     """Represents the history retrieval progress for a specific device."""
 
-    def __init__(
-        self, coordinator, periph_id: str, periph_name: str, device_info: DeviceInfo
-    ):
+    def __init__(self, coordinator, periph_id: str, device_info: DeviceInfo):
         """Initialize the history progress sensor."""
         super().__init__(coordinator)
         self._periph_id = periph_id
-        self._periph_name = periph_name
         self._attr_unique_id = (
             f"{get_entry_prefix(coordinator)}_eedomus_history_progress_{periph_id}"
         )
         self._attr_device_info = device_info
-        self._attr_name = f"History Progress: {periph_name}"
         self._attr_device_class = None
         self._attr_state_class = None
         self._attr_native_unit_of_measurement = None
         self._attr_icon = "mdi:progress-clock"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def name(self) -> str:
+        """Return the name, after the one of the peripheral on the box."""
+        return f"History Progress: {self._periph_name}"
 
     @property
     def native_value(self):
@@ -306,18 +318,11 @@ async def async_setup_history_sensors(
     # Create sensors for all peripherals that have history progress tracking
     if hasattr(coordinator, "_history_progress") and coordinator._history_progress:
         for periph_id, progress in coordinator._history_progress.items():
-            periph_name = coordinator.data.get(periph_id, {}).get(
-                "name", f"Device {periph_id}"
-            )
             # Create dedicated history sensor for each device
-            sensors.append(
-                EedomusHistorySensor(coordinator, periph_id, periph_name, device_info)
-            )
+            sensors.append(EedomusHistorySensor(coordinator, periph_id, device_info))
             # Create progress sensor for each device
             sensors.append(
-                EedomusHistoryProgressSensor(
-                    coordinator, periph_id, periph_name, device_info
-                )
+                EedomusHistoryProgressSensor(coordinator, periph_id, device_info)
             )
 
     return sensors

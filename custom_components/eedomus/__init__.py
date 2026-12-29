@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 from datetime import timedelta
+from functools import partial
 
 import aiohttp
 from homeassistant.components.http import HomeAssistantView
@@ -40,6 +41,7 @@ from .const import (
     PLATFORMS,
 )
 from .coordinator import EedomusDataUpdateCoordinator
+from .device_names import async_sync_device_names
 from .eedomus_client import EedomusClient
 from .entity import _get_config_value
 from .light_or_switch import async_move_entities
@@ -637,6 +639,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # And those that went from sensor to binary sensor, or back
         async_move_binary_sensors(hass, entry, coordinator.data)
         await async_load_zwave_models(hass)
+        # Before the entities listen too: their names build on the device name
+        entry.async_on_unload(
+            coordinator.async_add_listener(
+                partial(async_sync_device_names, hass, entry, coordinator)
+            )
+        )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         # Only now: a kept child has just left the device of an ignored parent
         await async_remove_ignored(hass, entry, coordinator)

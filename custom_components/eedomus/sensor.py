@@ -497,6 +497,8 @@ class EedomusAggregatedSensor(EedomusSensor):
 class EedomusHistoryProgressSensor(EedomusEntity, SensorEntity):
     """Sensor displaying the history import progress."""
 
+    _name_suffix = "(History Progress)"
+
     def __init__(self, coordinator, device_data):
         super().__init__(
             coordinator, periph_id=device_data["periph_id"]  # Simple string
@@ -504,8 +506,6 @@ class EedomusHistoryProgressSensor(EedomusEntity, SensorEntity):
         from .entity import get_entry_prefix
 
         self._attr_unique_id = f"{get_entry_prefix(coordinator)}_eedomus_history_progress_{device_data['periph_id']}"
-        self._attr_name = f"{device_data['name']} (History Progress)"
-        self._adopt_derived_name()
         self._attr_icon = "mdi:progress-clock"
 
     @property
@@ -539,16 +539,13 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
     It provides battery level information and status monitoring.
     """
 
+    _name_suffix = "Battery"
+
     def __init__(self, coordinator, periph_id):
         """Initialize the battery sensor."""
         super().__init__(coordinator, periph_id)
 
         # Configure battery sensor attributes
-        periph_data = self._get_periph_data() or {}
-        device_name = periph_data.get("name", "Unknown Device")
-        self._attr_name = f"{device_name} Battery"
-        # A derived real name replaces the base translated fallback
-        self._adopt_derived_name()
         from .entity import get_entry_prefix
 
         self._attr_unique_id = f"{get_entry_prefix(coordinator)}_{periph_id}_battery"
@@ -558,7 +555,7 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
 
         _LOGGER.debug(
             "🔋 Initialized battery sensor for %s (periph_id=%s)",
-            device_name,
+            self._log_name,
             periph_id,
         )
 
@@ -602,5 +599,5 @@ class EedomusBatterySensor(EedomusEntity, SensorEntity):
         """Update the battery sensor."""
         await super().async_update()
         _LOGGER.debug(
-            "🔋 Updated battery sensor %s: %s%%", self._attr_name, self.native_value
+            "🔋 Updated battery sensor %s: %s%%", self._log_name, self.native_value
         )

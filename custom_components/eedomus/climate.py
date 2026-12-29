@@ -88,13 +88,6 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
     def __init__(self, coordinator, periph_id: str):
         """Initialize the climate device."""
         super().__init__(coordinator, periph_id)
-        # Route the name through the base's adoption path: a blank or
-        # missing name must keep the translated fallback (entity.* keys),
-        # not shadow it with an empty string.
-        periph_name = self.coordinator.data.get(periph_id, {}).get("name")
-        if periph_name is not None and str(periph_name).strip():
-            self._attr_name = periph_name
-            self._adopt_derived_name()
         from .entity import get_entry_prefix
 
         self._attr_unique_id = f"{get_entry_prefix(coordinator)}_{periph_id}_climate"
@@ -154,14 +147,14 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
                 self._linked_temperature_sensor = sensor_id
                 _LOGGER.info(
                     "🔗 Climate entity %s (%s) linked to temperature sensor %s (from device mapping)",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     periph_id,
                     sensor_id,
                 )
 
         _LOGGER.debug(
             "Initializing climate entity for %s (%s)",
-            getattr(self, "_attr_name", self._periph_id),
+            self._log_name,
             periph_id,
         )
         self._update_climate_state()
@@ -189,7 +182,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
                     self._linked_temperature_sensor = sensor_id
                     _LOGGER.info(
                         "🔗 Climate entity %s (%s) linked to temperature sensor %s (from custom config)",
-                        getattr(self, "_attr_name", self._periph_id),
+                        self._log_name,
                         periph_id,
                         sensor_id,
                     )
@@ -445,7 +438,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
 
         _LOGGER.info(
             "Setting temperature for %s to %.1f°C",
-            getattr(self, "_attr_name", self._periph_id),
+            self._log_name,
             temperature,
         )
 
@@ -464,7 +457,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
 
                 _LOGGER.debug(
                     "Setting %s temperature directly to %.1f°C (usage_id=15)",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     rounded_temp,
                 )
             else:
@@ -483,7 +476,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
 
                 _LOGGER.debug(
                     "Acceptable temperature values for %s: %s",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     acceptable_values,
                 )
 
@@ -512,14 +505,14 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
                 if eedomus_value is None:
                     _LOGGER.error(
                         "No acceptable temperature value found for %s. Available: %s",
-                        getattr(self, "_attr_name", self._periph_id),
+                        self._log_name,
                         list(acceptable_values.keys()),
                     )
                     return
 
                 _LOGGER.debug(
                     "Setting %s temperature to eedomus value: %s (type: %s, requested: %.1f°C, acceptable: %s)",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     eedomus_value,
                     type(eedomus_value),
                     temperature,
@@ -545,7 +538,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
                 if result.get("success", 0) == 1:
                     _LOGGER.info(
                         "✅ Successfully set temperature for %s to %.1f°C",
-                        getattr(self, "_attr_name", self._periph_id),
+                        self._log_name,
                         temperature,
                     )
                     # Update local state to reflect the change immediately
@@ -560,7 +553,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
                     error_code = result.get("error_code", "unknown")
                     _LOGGER.error(
                         "❌ Failed to set temperature for %s: %s (code: %s)",
-                        getattr(self, "_attr_name", self._periph_id),
+                        self._log_name,
                         error_msg,
                         error_code,
                     )
@@ -569,7 +562,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
             except Exception as err:
                 _LOGGER.error(
                     "❌ Exception setting temperature for %s to %.1f°C: %s",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     temperature,
                     str(err),
                 )
@@ -600,7 +593,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
         except Exception as e:
             _LOGGER.error(
                 "Exception while setting temperature for %s: %s",
-                getattr(self, "_attr_name", self._periph_id),
+                self._log_name,
                 str(e),
             )
             raise
@@ -609,7 +602,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
         """Set new HVAC mode."""
         _LOGGER.info(
             "Setting HVAC mode for %s to %s",
-            getattr(self, "_attr_name", self._periph_id),
+            self._log_name,
             hvac_mode,
         )
 
@@ -628,7 +621,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
 
             _LOGGER.debug(
                 "Acceptable values for %s: %s",
-                getattr(self, "_attr_name", self._periph_id),
+                self._log_name,
                 acceptable_values,
             )
 
@@ -659,14 +652,14 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
                 _LOGGER.error(
                     "No acceptable value found for HVAC mode %s for %s. Available: %s",
                     hvac_mode,
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     list(acceptable_values.keys()),
                 )
                 return
 
             _LOGGER.debug(
                 "Setting %s HVAC mode to eedomus value: %s",
-                getattr(self, "_attr_name", self._periph_id),
+                self._log_name,
                 eedomus_value,
             )
 
@@ -677,7 +670,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
             if result.get("success", 0) == 1:
                 _LOGGER.debug(
                     "Successfully set HVAC mode for %s to %s (eedomus value: %s)",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     hvac_mode,
                     eedomus_value,
                 )
@@ -687,14 +680,14 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
             else:
                 _LOGGER.error(
                     "Failed to set HVAC mode for %s: %s (tried value: %s)",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     result.get("error", "Unknown error"),
                     eedomus_value,
                 )
         except Exception as e:
             _LOGGER.error(
                 "Exception while setting HVAC mode for %s: %s",
-                getattr(self, "_attr_name", self._periph_id),
+                self._log_name,
                 str(e),
             )
             raise
@@ -730,7 +723,7 @@ class EedomusClimate(EedomusEntity, ClimateEntity):
 
         _LOGGER.debug(
             "Updated climate state for %s: mode=%s, target=%s",
-            getattr(self, "_attr_name", self._periph_id),
+            self._log_name,
             self._attr_hvac_mode,
             target_str,
         )
