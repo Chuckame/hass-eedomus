@@ -4,6 +4,14 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- The names follow the box without a reload: a peripheral renamed on the
+  box renames its device and all its entities at the next refresh. A name
+  given in Home Assistant stays, and resetting it brings the current name of
+  the box back. The entities now use the Home Assistant naming (device name,
+  then entity name), so renaming a device no longer gives its entities a
+  custom name. The entity IDs do not change. An entity
+  renamed by Home Assistant along with its device, before this release, has
+  a custom name: reset it once to follow the box again
 - Opening and motion detectors with other values than 0 and 100, such as 50
   for a vibration or 60 for a tilt: such a value no longer reads as open or as a motion, the
   state stays what it was. New attribute `eedomus_value` on the binary

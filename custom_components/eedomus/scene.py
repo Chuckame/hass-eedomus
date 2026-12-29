@@ -41,17 +41,10 @@ class EedomusScene(EedomusEntity, Scene):
     def __init__(self, coordinator, periph_id: str):
         """Initialize the scene."""
         super().__init__(coordinator, periph_id)
-        # Route the name through the base's adoption path: a blank or
-        # missing name must keep the translated fallback (entity.* keys),
-        # not shadow it with an empty string.
-        periph_name = self.coordinator.data.get(periph_id, {}).get("name")
-        if periph_name is not None and str(periph_name).strip():
-            self._attr_name = periph_name
-            self._adopt_derived_name()
         self._attr_unique_id = f"{periph_id}_scene"
         _LOGGER.debug(
             "Initializing scene entity for %s (%s)",
-            getattr(self, "_attr_name", self._periph_id),
+            self._log_name,
             periph_id,
         )
 
@@ -59,7 +52,7 @@ class EedomusScene(EedomusEntity, Scene):
         """Activate the scene. Send the appropriate command to eedomus."""
         _LOGGER.info(
             "Activating scene %s (%s)",
-            getattr(self, "_attr_name", self._periph_id),
+            self._log_name,
             self._periph_id,
         )
 
@@ -71,20 +64,20 @@ class EedomusScene(EedomusEntity, Scene):
             if result.get("success", 0) == 1:
                 _LOGGER.debug(
                     "Successfully activated scene %s",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                 )
                 # Update the coordinator data to reflect the change
                 await self.coordinator.async_request_refresh()
             else:
                 _LOGGER.error(
                     "Failed to activate scene %s: %s",
-                    getattr(self, "_attr_name", self._periph_id),
+                    self._log_name,
                     result.get("error", "Unknown error"),
                 )
         except Exception as e:
             _LOGGER.error(
                 "Exception while activating scene %s: %s",
-                getattr(self, "_attr_name", self._periph_id),
+                self._log_name,
                 str(e),
             )
             raise

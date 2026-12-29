@@ -208,12 +208,44 @@ def device_periph_id(data: dict, periph_id: str) -> str:
     return parent_id if parent_id and parent_id in data else periph_id
 
 
+def periph_name(periph: dict | None) -> str:
+    """Return the name of a peripheral on the box, empty if it has none."""
+    # The API or the webhook may deliver a numeric name
+    return str((periph or {}).get("name") or "").strip()
+
+
+def device_name(data: dict, device_id: str) -> str:
+    """Return the name of a device: the one of its peripheral on the box."""
+    return periph_name(data.get(device_id)) or f"Unknown Device ({device_id})"
+
+
+def strip_device_name(name: str, device: str) -> str:
+    """Remove the device name a peripheral name starts with, if any.
+
+    "Relay channel 1" is "Channel 1" in the device "Relay", but "Relays" stays.
+    """
+    start, rest = name[: len(device)], name[len(device) :]
+    if not device or start.casefold() != device.casefold():
+        return name
+    if rest and rest[0] not in " -:":
+        return name
+    rest = rest.lstrip(" -:")
+    # Capitalized like Home Assistant does, unless in mixed case ("eCO2")
+    if rest.partition(" ")[0].islower():
+        rest = rest[0].upper() + rest[1:]
+    return rest
+
+
 class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
     """Base class for eedomus entities.
 
     Provides common functionality for all eedomus device entities in Home Assistant.
     Handles device information, state updates, and value setting operations.
     """
+
+    _attr_has_entity_name = True
+    # What the entity is about, when not the peripheral itself ("Battery")
+    _name_suffix: str | None = None
 
     def __init__(self, coordinator, periph_id: str):
         """Initialize the entity.
@@ -236,11 +268,8 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
             self._parent_id = periph_data.get("parent_periph_id", None)
         self._attr_unique_id = f"{self._entry_prefix}_{periph_id}"
 
-        # Name fallback for unnamed peripherals: translated via the native
-        # entity grammar (entity.<domain>.<translation_key>.name), see
-        # _update_name_translation. Re-evaluated on coordinator refresh.
-        self._base_owns_name = False
-        self._update_name_translation()
+        # Re-evaluated on every coordinator refresh
+        self._update_name()
 
     def _is_parent_peripheral(self) -> bool:
         """Return True when another peripheral references this one as parent."""
@@ -250,48 +279,35 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
             for item in data.values()
         )
 
-    def _clear_name_translation(self) -> None:
-        """Drop the translated name fallback (a real name exists)."""
-        self._attr_has_entity_name = False
-        self._attr_translation_key = None
-        self._attr_translation_placeholders = None
+    def _update_name(self) -> None:
+        """Name the entity after the peripheral, as currently named on the box.
 
-    def _adopt_derived_name(self) -> None:
-        """A subclass derived its own name (e.g. battery sensor): it wins."""
-        self._base_owns_name = False
-        self._clear_name_translation()
+        has_entity_name is always on: Home Assistant puts the device name in
+        front, keeps the name the user may have given apart, and goes back to
+        this one when the user resets it. The entity the device is named
+        after has no name of its own, the others lose the device name that
+        starts theirs.
 
-    def _update_name_translation(self) -> None:
-        """Point the entity name at translation keys only when unnamed.
-
-        The real peripheral name always wins: the translation key is set
-        only when the name is absent or blank (falsy after strip), and this
-        state is re-evaluated on every coordinator refresh so a
-        late-arriving name replaces the translated fallback. Verified
-        against the target HA (2026.9): _attr_name is resolved first, the
-        translation is only consulted when no name is set AND
-        has_entity_name is enabled (helpers/entity.py _name_internal).
+        Without a name on the box, the name is a translated fallback:
+        Home Assistant only looks for it when _attr_name is not set at all.
         """
-        periph_data = self._get_periph_data()
-        # The API/webhook may deliver a numeric name: coerce before strip.
-        name = str((periph_data.get("name") or "")) if periph_data else ""
-        if name.strip():
-            self._clear_name_translation()
-            if not hasattr(self, "_attr_name") or self._base_owns_name:
-                self._attr_name = name
-                self._base_owns_name = True
-            return
-        if hasattr(self, "_attr_name") and not self._base_owns_name:
-            # A subclass derived its own name from the peripheral data:
-            # it wins over the translated fallback as well.
-            self._clear_name_translation()
+        data = getattr(self.coordinator, "data", None) or {}
+        device_id = device_periph_id(data, self._periph_id)
+        name = periph_name(data.get(self._periph_id))
+        if name or self._name_suffix:
+            self._attr_translation_key = None
+            self._attr_translation_placeholders = None
+            if self._periph_id == device_id:
+                name = None
+            elif name:
+                name = strip_device_name(name, periph_name(data.get(device_id)))
+            else:
+                name = f"Unknown Device ({self._periph_id})"
+            parts = [part for part in (name, self._name_suffix) if part]
+            self._attr_name = " ".join(parts) or None
             return
         if hasattr(self, "_attr_name"):
-            # A name that became blank must not leave a stale base-owned
-            # name shadowing the translated fallback.
             del self._attr_name
-        self._base_owns_name = False
-        self._attr_has_entity_name = True
         if self._is_parent_peripheral():
             self._attr_translation_key = "unknown_parent"
             self._attr_translation_placeholders = {"parent_id": self._periph_id}
@@ -299,9 +315,14 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
             self._attr_translation_key = "unknown_device"
             self._attr_translation_placeholders = {"periph_id": self._periph_id}
 
+    @property
+    def _log_name(self) -> str:
+        """Return the name of the peripheral on the box, or its id."""
+        return periph_name(self._get_periph_data()) or self._periph_id
+
     def _handle_coordinator_update(self) -> None:
-        """Re-evaluate the name fallback before writing the new state."""
-        self._update_name_translation()
+        """Follow the name of the box before writing the new state."""
+        self._update_name()
         super()._handle_coordinator_update()
 
     def _get_periph_data(self, periph_id: str = None):
@@ -336,13 +357,13 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
         if not device_data:
             return DeviceInfo(
                 identifiers={(DOMAIN, f"{entry_prefix}_{device_id}")},
-                name=f"Unknown Device ({device_id})",
+                name=device_name(data, device_id),
             )
 
         manufacturer, model = self._identify_module(data, device_id)
         device_info_kwargs = {
             "identifiers": {(DOMAIN, f"{entry_prefix}_{device_id}")},
-            "name": device_data.get("name", f"Unknown Device ({device_id})"),
+            "name": device_name(data, device_id),
             # None clears the values given by the former releases
             "manufacturer": manufacturer,
             "model": model,
@@ -435,7 +456,7 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
         except Exception as e:
             _LOGGER.error(
                 "Failed to set value for %s (periph_id=%s) to %s: %s",
-                getattr(self, "_attr_name", self._periph_id),
+                self._log_name,
                 self._periph_id,
                 value,
                 e,
@@ -1093,7 +1114,7 @@ def map_device_to_ha_entity(
         except Exception as e:
             _LOGGER.error(
                 "Failed to set value for %s (periph_id=%s) to %s: %s",
-                getattr(self, "_attr_name", self._periph_id),
+                self._log_name,
                 self._periph_id,
                 value,
                 e,

@@ -35,9 +35,7 @@ def make_coordinator(progress):
 
 
 def make_progress_sensor(coordinator):
-    return EedomusHistoryProgressSensor(
-        coordinator, PERIPH_ID, "Thermostat Salon", MagicMock()
-    )
+    return EedomusHistoryProgressSensor(coordinator, PERIPH_ID, MagicMock())
 
 
 def test_progress_sensor_tolerates_none_total_points():

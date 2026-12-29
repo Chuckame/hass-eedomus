@@ -214,9 +214,13 @@ async def async_remove_peripherals(
         periph_id = entity_periph_id(entity, entry.entry_id)
         if periph_id not in periph_ids:
             continue
+        device = device_registry.async_get(entity.device_id or "")
         entity_registry.async_remove(entity.entity_id)
+        # An entity is named within its device
+        names = (device.name if device else None, entity.original_name)
         removed.setdefault(
-            periph_id, data.get(periph_id, {}).get("name") or entity.original_name
+            periph_id,
+            data.get(periph_id, {}).get("name") or " ".join(filter(None, names)),
         )
 
     for device in list(

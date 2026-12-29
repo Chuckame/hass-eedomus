@@ -1,17 +1,18 @@
-"""Unit tests for the translated entity name fallback (CAP-2, 3.4).
+"""Unit tests for the entity names and their translated fallback (CAP-2, 3.4).
 
 EedomusEntity must point its name at the native translation grammar
 (entity.<domain>.<translation_key>.name) ONLY when the peripheral name is
 absent or blank, and re-evaluate that state on every coordinator refresh
-so a late-arriving real name replaces the translated fallback. A real
-name (or a subclass-derived name) must never be overridden.
+so a late-arriving real name replaces the translated fallback. Home
+Assistant puts the device name in front (has_entity_name): the entity the
+device is named after has no name of its own.
 """
 
 from types import SimpleNamespace
 
 import pytest
 
-from custom_components.eedomus.entity import EedomusEntity
+from custom_components.eedomus.entity import EedomusEntity, strip_device_name
 
 pytestmark = pytest.mark.unit
 
@@ -26,14 +27,14 @@ def make_coordinator(periphs=None):
 
 class TestNameFallback:
     def test_named_peripheral_gets_no_translation(self):
-        """A real name wins: no translation_key, has_entity_name False."""
+        """A real name wins: no translation_key, the device name is enough."""
         coordinator = make_coordinator({"100": {"name": "Salon"}})
         entity = EedomusEntity(coordinator, "100")
 
-        assert entity._attr_name == "Salon"
+        assert entity._attr_name is None
         assert entity._attr_translation_key is None
         assert entity._attr_translation_placeholders is None
-        assert entity._attr_has_entity_name is False
+        assert entity._attr_has_entity_name is True
 
     def test_missing_name_sets_unknown_device_translation(self):
         """No name: translated fallback via the native entity grammar."""
@@ -85,10 +86,10 @@ class TestNameFallback:
         coordinator.data["100"] = {"name": "Salon"}
         entity._handle_coordinator_update()
 
-        assert entity._attr_name == "Salon"
+        assert entity._attr_name is None
         assert entity._attr_translation_key is None
         assert entity._attr_translation_placeholders is None
-        assert entity._attr_has_entity_name is False
+        assert entity._attr_has_entity_name is True
 
     def test_late_blank_name_restores_the_fallback(self):
         """Refresh to a blank name re-points the name at the translation."""
@@ -102,23 +103,45 @@ class TestNameFallback:
         assert entity._attr_translation_key == "unknown_device"
         assert entity._attr_translation_placeholders == {"periph_id": "100"}
 
-    def test_subclass_derived_name_never_overridden(self):
-        """A subclass name set after super().__init__ wins and is kept.
+    def test_suffix_replaces_the_fallback(self):
+        """An entity about something else is named after it, even unnamed."""
 
-        The battery sensor derives its own name from the peripheral name;
-        the fallback state must not survive next to it (has_entity_name
-        would compose the device name into the friendly name).
-        """
+        class Battery(EedomusEntity):
+            _name_suffix = "Battery"
+
         coordinator = make_coordinator({"100": {}})
-        entity = EedomusEntity(coordinator, "100")
-        assert entity._attr_translation_key == "unknown_device"
-
-        entity._attr_name = "Unknown Device Battery"
-        entity._adopt_derived_name()
-
-        coordinator.data["100"] = {"name": "Salon"}
-        entity._handle_coordinator_update()
-
-        assert entity._attr_name == "Unknown Device Battery"
+        entity = Battery(coordinator, "100")
+        assert entity._attr_name == "Battery"
         assert entity._attr_translation_key is None
-        assert entity._attr_has_entity_name is False
+
+    def test_child_follows_its_name_and_the_device_name(self):
+        """A child loses the device name, whichever of the two changes."""
+        coordinator = make_coordinator(
+            {
+                "200": {"name": "Relay"},
+                "100": {"name": "Relay - Gate", "parent_periph_id": "200"},
+            }
+        )
+        entity = EedomusEntity(coordinator, "100")
+        assert entity._attr_name == "Gate"
+
+        coordinator.data["200"]["name"] = "Module"
+        entity._handle_coordinator_update()
+        assert entity._attr_name == "Relay - Gate"
+
+
+@pytest.mark.parametrize(
+    ("name", "device", "expected"),
+    [
+        ("Relay channel 1", "Relay", "Channel 1"),
+        ("Relay eCO2 level", "Relay", "eCO2 level"),
+        ("RELAY: Gate", "Relay", "Gate"),
+        ("Relays", "Relay", "Relays"),
+        ("Gate", "Relay", "Gate"),
+        ("Relay", "Relay", ""),
+        ("Gate", "", "Gate"),
+    ],
+)
+def test_strip_device_name(name, device, expected):
+    """Only a whole device name at the start is removed."""
+    assert strip_device_name(name, device) == expected
