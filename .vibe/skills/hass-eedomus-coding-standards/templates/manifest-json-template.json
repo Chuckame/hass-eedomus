@@ -1,6 +1,6 @@
 {
     "domain": "eedomus",
-    "name": "Eedomus Integration",
+    "name": "Eedomus",
     "after_dependencies": [
         "recorder"
     ],

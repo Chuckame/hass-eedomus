@@ -582,7 +582,7 @@ version = "0.14.3"  # Update here
 ```json
 {
     "domain": "eedomus",
-    "name": "Eedomus Integration",
+    "name": "Eedomus",
     "version": "0.14.3",  # Update here
     ...
 }
