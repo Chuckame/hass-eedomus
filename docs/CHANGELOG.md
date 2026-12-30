@@ -4,6 +4,11 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
 
 ## [Unreleased]
 
+- The names of the devices and entities no longer end with the eedomus room,
+  which the box adds to every name of its API: `Spots Kitchen` is now `Spots`,
+  and `Spots Kitchen 2` is `Spots 2`. The area of the device already tells the
+  room. The entity IDs and the names given in Home Assistant do not change.
+  The mapping rules still match the full name of the box
 - The names follow the box without a reload: a peripheral renamed on the
   box renames its device and all its entities at the next refresh. A name
   given in Home Assistant stays, and resetting it brings the current name of
