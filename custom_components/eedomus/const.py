@@ -131,6 +131,7 @@ PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.SELECT,
     Platform.CLIMATE,
+    Platform.BUTTON,
     # Battery sensors are implemented as SENSOR platform with device_class="battery"
 ]
 
@@ -214,7 +215,16 @@ DEVICE_SCHEMA = vol.Schema(
         vol.Required("eedomus_id"): str,
         vol.Required("ha_entity"): str,
         vol.Required("type"): vol.In(
-            ["light", "switch", "sensor", "cover", "binary_sensor", "climate", "select"]
+            [
+                "light",
+                "switch",
+                "sensor",
+                "cover",
+                "binary_sensor",
+                "climate",
+                "select",
+                "button",
+            ]
         ),
         vol.Required("name"): str,
         vol.Optional("ha_subtype", default=""): str,
@@ -301,6 +311,7 @@ YAML_MAPPING_SCHEMA = vol.Schema(
                             "cover",
                             "binary_sensor",
                             "text_sensor",
+                            "button",
                         ]
                     ),
                     vol.Optional("ha_subtype"): str,

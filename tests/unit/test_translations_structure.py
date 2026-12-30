@@ -45,6 +45,7 @@ def _declared_services():
 
 EXPECTED_ENTITY_PLATFORMS = [
     "binary_sensor",
+    "button",
     "climate",
     "cover",
     "light",

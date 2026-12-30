@@ -9,3 +9,6 @@ pytest-homeassistant-custom-component==0.13.375
 # (homeassistant/components/frontend/manifest.json): Home Assistant sets the
 # frontend up as soon as the integration depends on it.
 home-assistant-frontend==20260930.5
+# Version required by Home Assistant 2026.10.4 (package_constraints.txt): the
+# test plugin patches habluetooth.util.recover_adapter, gone from 10.0.1.
+habluetooth==7.1.2

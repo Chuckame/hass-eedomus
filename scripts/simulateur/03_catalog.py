@@ -59,7 +59,7 @@ class CatalogError(Exception):
 
 TIER_1_CRITICAL = {"15", "19", "20", "38", "48", "82"}
 TIER_2_HIGH = {"14", "28", "29", "36", "42"}
-TIER_3_NORMAL = {"50", "127", "999"}
+TIER_3_NORMAL = {"50", "90", "127", "999"}
 
 TIER_LABELS = {
     1: "1 - critical",
@@ -82,7 +82,7 @@ TIER_MEANINGS = {
     ),
     3: (
         "A single missing branch with limited reach (camera privacy "
-        "switch, dangling button mapping, virtual scene trigger)."
+        "switch, buttons, virtual scene trigger)."
     ),
     4: (
         "Eedomus box internal/app-data text sensors: the sensor/text "
@@ -106,10 +106,8 @@ EXTRACTION_HINTS = {
         "a standalone usage-82 color-preset select — not part of the "
         "RGBW parent/child structure (light.py maps no 82 child)"
     ),
-    "127": (
-        "a camera snapshot trigger — blocked on the missing button.py "
-        "platform (see findings); do not extract until it exists"
-    ),
+    "90": "a brief contact opening, such as a gate",
+    "127": "a camera snapshot trigger",
     "999": "a virtual scene-trigger device",
 }
 DEFAULT_EXTRACTION_HINT = "an eedomus box internal/app-data peripheral"

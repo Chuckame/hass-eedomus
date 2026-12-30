@@ -115,6 +115,7 @@ custom_devices:
 | `climate` | Climatisation | Thermostats, climatiseurs |
 | `cover` | Volet | Stores, volets roulants |
 | `binary_sensor` | Capteur binaire | Détecteurs d'ouverture, mouvement |
+| `button` | Bouton | Ouverture par contact bref (portail) |
 
 ## Sous-types (ha_subtype)
 
