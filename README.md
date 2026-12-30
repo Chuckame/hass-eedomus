@@ -327,7 +327,7 @@ New entities get an ID based on the eedomus API code of the peripheral, which su
 | History | `sensor.eedomus_<API code>_history` |
 | History import progress | `sensor.eedomus_<API code>_history_progress` |
 
-The displayed name is still the eedomus one. Entities that already exist keep their ID. To rename them, tick **Rename existing entity IDs** in the options: their history and statistics follow, but **automations, scripts and dashboards that use the old IDs are not rewritten**. The log lists every rename (`custom_components.eedomus.entity_ids`, level `info`), and every entity that could not be renamed because its new ID is already taken.
+The displayed name is still the eedomus one, without the room name the box adds at its end (`Spots Kitchen` is displayed as `Spots`). Entities that already exist keep their ID. To rename them, tick **Rename existing entity IDs** in the options: their history and statistics follow, but **automations, scripts and dashboards that use the old IDs are not rewritten**. The log lists every rename (`custom_components.eedomus.entity_ids`, level `info`), and every entity that could not be renamed because its new ID is already taken.
 
 ### Devices, units and batteries
 

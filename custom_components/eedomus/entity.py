@@ -208,10 +208,27 @@ def device_periph_id(data: dict, periph_id: str) -> str:
     return parent_id if parent_id and parent_id in data else periph_id
 
 
+def strip_room_name(name: str, room: str) -> str:
+    """Remove the room name the box adds at the end of a peripheral name.
+
+    The API returns "Spots Kitchen" for the peripheral "Spots" of the room
+    "Kitchen", and "Spots Kitchen 2" for the next one of the same name: the
+    number stays. Only one room name goes: "Leak Kitchen Kitchen" was named
+    "Leak Kitchen" by the user. A name made of the room alone stays.
+    """
+    if not room:
+        return name
+    match = re.fullmatch(rf"(.*\S)\s+{re.escape(room)}(\s+\d+)?", name, re.DOTALL)
+    return f"{match[1]}{match[2] or ''}" if match else name
+
+
 def periph_name(periph: dict | None) -> str:
-    """Return the name of a peripheral on the box, empty if it has none."""
+    """Return the name of a peripheral, without its room, empty if it has none."""
     # The API or the webhook may deliver a numeric name
-    return str((periph or {}).get("name") or "").strip()
+    name, room = (
+        str((periph or {}).get(field) or "").strip() for field in ("name", "room_name")
+    )
+    return strip_room_name(name, room)
 
 
 def device_name(data: dict, device_id: str) -> str:
@@ -317,7 +334,7 @@ class EedomusEntity(PeriphEntityIdMixin, CoordinatorEntity):
 
     @property
     def _log_name(self) -> str:
-        """Return the name of the peripheral on the box, or its id."""
+        """Return the name of the peripheral, or its id."""
         return periph_name(self._get_periph_data()) or self._periph_id
 
     def _handle_coordinator_update(self) -> None:

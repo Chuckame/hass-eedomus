@@ -12,7 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.eedomus.entity import EedomusEntity, strip_device_name
+from custom_components.eedomus.entity import (
+    EedomusEntity,
+    device_name,
+    periph_name,
+    strip_device_name,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -128,6 +133,46 @@ class TestNameFallback:
         coordinator.data["200"]["name"] = "Module"
         entity._handle_coordinator_update()
         assert entity._attr_name == "Relay - Gate"
+
+    def test_child_loses_the_room_then_the_device_name(self):
+        """The room the box adds to both names does not hide the device name."""
+        coordinator = make_coordinator(
+            {
+                "200": {"name": "Relay Garage", "room_name": "Garage"},
+                "100": {
+                    "name": "Relay channel 1 Garage",
+                    "room_name": "Garage",
+                    "parent_periph_id": "200",
+                },
+            }
+        )
+        assert device_name(coordinator.data, "200") == "Relay"
+        assert EedomusEntity(coordinator, "100")._attr_name == "Channel 1"
+
+
+@pytest.mark.parametrize(
+    ("name", "room", "expected"),
+    [
+        ("Spots Kitchen", "Kitchen", "Spots"),
+        ("Meter Kitchen 2", "Kitchen", "Meter 2"),
+        ("Shelf  Kitchen", "Kitchen", "Shelf"),
+        ("Leak Kitchen Kitchen", "Kitchen", "Leak Kitchen"),
+        ("Season [Invisible]", "[Invisible]", "Season"),
+        ("Slats [Invisible] 3", "[Invisible]", "Slats 3"),
+        ("Kitchen", "Kitchen", "Kitchen"),
+        ("Kitchen 2", "Kitchen", "Kitchen 2"),
+        ("Minikitchen", "kitchen", "Minikitchen"),
+        ("Kitchen spots", "Kitchen", "Kitchen spots"),
+        ("Network", "N/R", "Network"),
+        ("Spots", "", "Spots"),
+        ("Spots", None, "Spots"),
+        (12, "Kitchen", "12"),
+        (None, "Kitchen", ""),
+    ],
+)
+def test_periph_name_without_its_room(name, room, expected):
+    """Only the room name the box adds at the end is removed."""
+    assert periph_name({"name": name, "room_name": room}) == expected
 
 
 @pytest.mark.parametrize(

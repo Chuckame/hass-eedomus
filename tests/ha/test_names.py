@@ -79,6 +79,27 @@ async def test_renamed_on_the_box(
     assert _name(hass, entity_id) == "New name"
 
 
+async def test_room_added_by_the_box(
+    hass: HomeAssistant,
+    box: FakeEedomusBox,
+    init_integration: MockConfigEntry,
+    full_refresh: Refresh,
+) -> None:
+    """The room the box adds to the names is not displayed."""
+    channel = _entity_id(hass, MULTI_CHILD_1_ID)
+    box.update(TEMPERATURE_ID, name="Temperature Office")
+    box.update(BATTERY_ID, name="Motion Cellar 2")
+    box.update(MULTI_PARENT_ID, name="Relay Garage")
+    box.update(MULTI_CHILD_1_ID, name="Relay channel 1 Garage")
+    await full_refresh()
+
+    assert _device(hass, init_integration, TEMPERATURE_ID).name == "Temperature"
+    assert _name(hass, TEMPERATURE) == "Temperature"
+    assert _name(hass, BATTERY) == "Motion 2 Battery"
+    assert _device(hass, init_integration, MULTI_PARENT_ID).name == "Relay"
+    assert _name(hass, channel) == "Relay Channel 1"
+
+
 async def test_derived_names_follow(
     hass: HomeAssistant,
     box: FakeEedomusBox,
