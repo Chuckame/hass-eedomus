@@ -280,6 +280,14 @@
         "name": "Parent inconnu ({parent_id})"
       }
     },
+    "button": {
+      "unknown_device": {
+        "name": "Périphérique inconnu ({periph_id})"
+      },
+      "unknown_parent": {
+        "name": "Parent inconnu ({parent_id})"
+      }
+    },
     "climate": {
       "unknown_device": {
         "name": "Périphérique inconnu ({periph_id})"

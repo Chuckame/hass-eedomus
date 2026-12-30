@@ -149,6 +149,10 @@ La classe d'appareil vient de l'usage eedomus quand il en indique une ; sinon il
 
 L'ancien capteur devient le capteur binaire, et inversement : il garde son identifiant d'objet, son nom, sa pièce, son icône, ses étiquettes et ses autres personnalisations (`sensor.eedomus_<code API>` devient `binary_sensor.eedomus_<code API>`). **Son historique est perdu**, car il appartient à l'ancienne entité, et les automatisations, scripts et tableaux de bord ne sont pas réécrits : un déclencheur sur `100` doit passer sur `on`. Si la box ne renvoie pas les listes de valeurs au démarrage, un capteur binaire le reste jusqu'au rechargement suivant.
 
+### Boutons
+
+Un actionneur dont l'usage eedomus est **Ouverture (Contact bref)**, comme un portail, est un `button` : un appui envoie `100` à la box, qui relâche le contact d'elle-même. C'était un capteur, qui devient le bouton en gardant son identifiant d'objet et ses personnalisations (`sensor.eedomus_<code API>` devient `button.eedomus_<code API>`) ; **son historique est perdu**.
+
 ### Identifiants d'entité
 
 Les nouvelles entités reçoivent un identifiant basé sur le code API eedomus du périphérique, qui survit à un renommage sur la box :

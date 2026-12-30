@@ -39,6 +39,7 @@ def _install_homeassistant_stubs():
         "BINARY_SENSOR",
         "CLIMATE",
         "SELECT",
+        "BUTTON",
         "SCENE",
         "FAN",
         "LOCK",
@@ -169,6 +170,8 @@ def _install_homeassistant_stubs():
     ha_components.__path__ = []
     ha_http = module("homeassistant.components.http")
     ha_http.HomeAssistantView = type("HomeAssistantView", (), {})
+    ha_button = module("homeassistant.components.button")
+    ha_button.ButtonEntity = type("ButtonEntity", (), {})
     ha_sensor = module("homeassistant.components.sensor")
 
     class _StubSensorEntity:

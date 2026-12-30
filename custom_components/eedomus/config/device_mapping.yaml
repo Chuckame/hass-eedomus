@@ -245,6 +245,11 @@ usage_id_mappings:
     ha_subtype: color_preset
     justification: RGBW color preset selection - usage_id=82
     is_dynamic: false
+  '90':
+    ha_entity: button
+    ha_subtype: impulse
+    justification: Opening (brief contact) - usage_id=90, e.g. a gate driven by an impulse
+    is_dynamic: false
   '114':
     ha_entity: sensor
     ha_subtype: text

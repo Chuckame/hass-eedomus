@@ -90,9 +90,9 @@ def test_unmapped_present_ids_are_reported(analysis):
     }
 
 
-def test_dangling_button_mapping_is_flagged(analysis):
-    """usage 127 maps to button/... but no button.py exists."""
-    assert [entry["usage_id"] for entry in analysis["dangling"]] == ["127"]
+def test_no_dangling_mapping(analysis):
+    """Every mapped platform exists, button included."""
+    assert analysis["dangling"] == []
 
 
 def test_thermostat_setpoint_never_becomes_climate(analysis):

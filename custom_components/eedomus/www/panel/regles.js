@@ -617,7 +617,7 @@ export function applyReglesMixin(EedomusConfigPanel) {
             ${this.t('panel.regles.form.ha_entity')}
           </label>
           <select id="rule-entity">
-            ${['sensor', 'light', 'switch', 'cover', 'climate', 'binary_sensor', 'select', 'text_sensor']
+            ${['sensor', 'light', 'switch', 'cover', 'climate', 'binary_sensor', 'select', 'text_sensor', 'button']
               .map(
                 (platform) =>
                   `<option value="${platform}"${form.ha_entity === platform ? ' selected' : ''}>${platform}</option>`

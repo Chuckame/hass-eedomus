@@ -59,6 +59,7 @@ class SchemaService:
                 "climate",
                 "select",
                 "text_sensor",
+                "button",
             ]
             if value not in valid_types:
                 raise vol.Invalid(
@@ -168,6 +169,7 @@ class SchemaService:
                 "climate",
                 "select",
                 "text_sensor",
+                "button",
             ],
             "state": ["on", "off", "unavailable"],
             "ha_entity_pattern": [

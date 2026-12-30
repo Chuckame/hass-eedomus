@@ -280,6 +280,14 @@
         "name": "Unknown Parent ({parent_id})"
       }
     },
+    "button": {
+      "unknown_device": {
+        "name": "Unknown Device ({periph_id})"
+      },
+      "unknown_parent": {
+        "name": "Unknown Parent ({parent_id})"
+      }
+    },
     "climate": {
       "unknown_device": {
         "name": "Unknown Device ({periph_id})"

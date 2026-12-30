@@ -37,6 +37,7 @@
 |   | Cover Platform    |  |
 |   | Climate Platform  |  |
 |   | Select Platform   |  |
+|   | Button Platform   |  |
 |   | Battery Sensors   |  |
 |   +-------------------+  |
 +--------------------------+
@@ -53,6 +54,7 @@ flowchart LR
         Coordinator --> Cover[Cover Platform]
         Coordinator --> Climate[Climate Platform]
         Coordinator --> Select[Select Platform]
+        Coordinator --> Button[Button Platform]
         Coordinator --> Battery[Battery Sensors]
     end
 
@@ -315,6 +317,10 @@ Some opening and motion detectors have other values, such as `50` for a vibratio
 The device class comes from the eedomus usage when it tells one; otherwise there is none: choose **Show as** (door, window, opening...) in the settings of the entity. Home Assistant keeps that choice across reloads, and when the entity goes back to a sensor and then to a binary sensor again.
 
 The former sensor becomes the binary sensor, and back: it keeps its object ID, name, area, icon, labels and other customizations (`sensor.eedomus_<API code>` becomes `binary_sensor.eedomus_<API code>`). **Its history is lost**, as it belongs to the former entity, and automations, scripts and dashboards are not rewritten: a trigger on `100` must become one on `on`. When the box does not return the value lists at startup, a binary sensor stays one until the next reload.
+
+### Buttons
+
+An actuator whose eedomus usage is **Opening (brief contact)** ("Ouverture (Contact bref)"), such as a gate, is a `button`: pressing it sends `100` to the box, which releases the contact by itself. It used to be a sensor, which becomes the button with its object ID and customizations (`sensor.eedomus_<API code>` becomes `button.eedomus_<API code>`); **its history is lost**.
 
 ### Entity IDs
 

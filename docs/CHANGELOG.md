@@ -9,6 +9,12 @@ Historical release notes are preserved in the [docs/](docs/) folder. This page i
   and `Spots Kitchen 2` is `Spots 2`. The area of the device already tells the
   room. The entity IDs and the names given in Home Assistant do not change.
   The mapping rules still match the full name of the box
+- New button platform. The actuators with the usage 90, "Ouverture (Contact
+  bref)", such as a gate, are buttons instead of sensors: pressing one sends
+  100 to the box. The former sensor becomes the button, with its object ID
+  and customizations, but **its history is lost**. The camera triggers
+  (usage 127), already mapped to a button, now get their entity too.
+  `button` can be chosen in the mapping rules
 - The names follow the box without a reload: a peripheral renamed on the
   box renames its device and all its entities at the next refresh. A name
   given in Home Assistant stays, and resetting it brings the current name of

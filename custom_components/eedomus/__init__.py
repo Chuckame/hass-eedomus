@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import aiohttp_client
 
 from .api_proxy import EedomusApiProxyView
+from .button import async_move_entities as async_move_buttons
 from .const import (
     CONF_API_HOST,
     CONF_API_PROXY_DISABLE_SECURITY,
@@ -638,6 +639,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_move_entities(hass, entry, coordinator.data)
         # And those that went from sensor to binary sensor, or back
         async_move_binary_sensors(hass, entry, coordinator.data)
+        # And those that went from sensor to button, or back
+        async_move_buttons(hass, entry, coordinator.data)
         await async_load_zwave_models(hass)
         # Before the entities listen too: their names build on the device name
         entry.async_on_unload(

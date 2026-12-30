@@ -36,7 +36,8 @@ unreachable in the `e2e_sim` strate. Sorted by priority.
 | 36 | binary_sensor | moisture | 2 - high | a flood/water leak detector (usage 36 child) |
 | 42 | select | shutter_group | 2 - high | a shutter centralization virtual device |
 | 50 | switch | - | 3 - normal | a camera privacy switch |
-| 127 | button | camera_trigger | 3 - normal | a camera snapshot trigger — blocked on the missing button.py platform (see findings); do not extract until it exists |
+| 90 | button | impulse | 3 - normal | a brief contact opening, such as a gate |
+| 127 | button | camera_trigger | 3 - normal | a camera snapshot trigger |
 | 999 | select | virtual | 3 - normal | a virtual scene-trigger device |
 | 100 | sensor | text | 4 - low | an eedomus box internal/app-data peripheral |
 | 101 | sensor | text | 4 - low | an eedomus box internal/app-data peripheral |
@@ -81,9 +82,7 @@ reports them.
 
 ### 3.2 Dangling platform mappings
 
-| usage_id | Mapping | Platform file | In dump |
-| --- | --- | --- | --- |
-| 127 | button/camera_trigger | custom_components/eedomus/button.py (missing) | 0 |
+None: every mapped ha_entity has a platform file.
 
 ## 4. Priority rubric
 
@@ -97,7 +96,7 @@ unreachable branches ranks first.
 | --- | --- | --- |
 | 1 - critical | A whole platform (climate, cover) or a core structure (the RGBW parent/child light) has zero representation in the dump: the platform code paths are unreachable in the e2e_sim strate. | 15, 19, 20, 38, 48, 82, rgbw-light, cover-slats |
 | 2 - high | A structural variant of a partially covered platform is missing (flood child, int/integer value types, shutter-group and power/energy sensors). | 14, 28, 29, 36, 42, bsensor-children, switch-control-children, value-type-int |
-| 3 - normal | A single missing branch with limited reach (camera privacy switch, dangling button mapping, virtual scene trigger). | 50, 127, 999 |
+| 3 - normal | A single missing branch with limited reach (camera privacy switch, buttons, virtual scene trigger). | 50, 90, 127, 999 |
 | 4 - low | Eedomus box internal/app-data text sensors: the sensor/text path is already covered by present usage ids. | 100, 101, 102, 103, 104, 105, 106, 107, 108, 110, 111, 112, 113 |
 
 ## 5. How to add a missing type
@@ -140,4 +139,3 @@ catalog records them for later decisions.
 | --- | --- | --- |
 | thermostat rule setpoint 'thermostat' never becomes a climate entity | 1 - critical | climate.py only creates entities whose ha_entity is 'climate'; the rule's setpoint has usage 0 ('Thermostat') mapped to switch, so the shipped thermostat_rules.json produces no climate entity. |
 | usage 109 (Volets) maps to sensor/text | 3 - normal | The dump labels usage_id 109 peripherals 'Volets' (shutters), but usage_id_mappings maps 109 to sensor/text ('Eedomus app data'). Deciding whether 109 should map to a shutter select/cover instead is out of scope for the catalog — flagged for a later decision. |
-| usage 127 maps to button/camera_trigger but the platform file does not exist | 3 - normal | custom_components/eedomus/button.py is missing from the integration; the mapping is dangling. Creating the platform is out of scope for the catalog — flagged for a later decision. |
